@@ -1,0 +1,1783 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة التحصيل - DCS</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { 
+            --bg-dark: #f4f6f9; 
+            --card-bg: #ffffff; 
+            --accent: #f47920; 
+            --text-main: #1a2b4c; 
+            --text-dim: #6c757d; 
+            --border: #e2e8f0; 
+            --input-bg: #ffffff; 
+            --warning: #facc15; 
+            --info: #0056b3; 
+            --danger: #ef4444; 
+        }
+        
+        /* الوضع الليلي الاحترافي - يتم تفعيله بدون التأثير على الأداء */
+        body.dark-theme {
+            --bg-dark: #0f151b; 
+            --card-bg: #182029; 
+            --text-main: #f8fafc; 
+            --text-dim: #cbd5e1; 
+            --border: #334155; 
+            --input-bg: #0f172a; 
+        }
+        
+        body.dark-theme #loader { background: rgba(15, 21, 27, 0.95); }
+        body.dark-theme .stat-card { background: var(--input-bg); }
+        body.dark-theme #stageCollectedBtn { background: #111827 !important; }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { 
+            font-size: 11px; 
+            background-color: var(--bg-dark); color: var(--text-main); 
+            min-height: 100vh; direction: rtl; text-align: right; padding: 8px; 
+            -webkit-user-select: none; -moz-user-select: none; -ms-user-select: none; user-select: none;
+            transition: background-color 0.3s, color 0.3s;
+        }
+        .quick-access { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+        .access-card { background: var(--card-bg); border: 1px solid var(--border); padding: 8px 12px; border-radius: 8px; display: flex; align-items: center; gap: 8px; cursor: pointer; border-bottom: 3px solid transparent; transition: all 0.3s ease; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .access-info span { font-size: 0.85rem; color: var(--text-dim); display: block; line-height: 1.2; }
+        .access-info strong { font-size: 1.1rem; color: var(--text-main); display: block; }
+        
+        .pulse-urgent { animation: pulse-muted-red 2s infinite; border: 1px solid var(--danger) !important; background: rgba(239, 68, 68, 0.05) !important; }
+        @keyframes pulse-muted-red { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.2); } 70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+        .text-urgent { color: var(--danger) !important; font-weight: 900 !important; }
+
+        .glass-card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px; margin-bottom: 12px; box-shadow: 0 2px 5px rgba(0,0,0,0.03); transition: all 0.3s; }
+        label { font-size: 0.85rem; color: var(--text-dim); margin-bottom: 4px; display: block; font-weight: bold; }
+        select, input, textarea { width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--input-bg); color: var(--text-main); outline: none; margin-bottom: 10px; font-size: 0.95rem; transition: all 0.3s; }
+        
+        input, textarea, #cName, #cPhoneDisplay { -webkit-user-select: text; -moz-user-select: text; -ms-user-select: text; user-select: text; }
+        
+        .search-box { border: 1px solid var(--info) !important; background: rgba(0, 86, 179, 0.02) !important; color: var(--text-main) !important; }
+        
+        /* جعل مراحل التأخير تظهر بالكامل بدون سكرول جانبي */
+        .stages-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; transition: all 0.3s; justify-content: center; }
+        .stage-item { flex: 1 1 30%; min-width: 100px; padding: 8px 4px; border-radius: 8px; border: 2px solid #cbd5e1; background: var(--input-bg); cursor: pointer; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.04); }
+        .stage-item.active { background: var(--accent); border: 2px solid var(--accent); color: white; } 
+        
+        /* تمييز لون عناوين المراحل لتكون مختلفة عن الأرقام */
+        .stage-title { font-weight: 900; font-size: 1.05rem; display: block; color: var(--info); margin-bottom:4px; }
+        .stage-sub { font-size: 0.8rem; color: var(--text-dim); display: block; line-height: 1.4; font-weight: bold;} 
+        .stage-item.active .stage-title { color: #ffffff !important; } 
+        .stage-item.active .stage-sub { color: #ffffff !important; opacity: 0.9; } 
+        .stage-item.active span { color: #ffffff !important; } 
+        
+        .cust-header { display: flex; flex-direction: column; align-items: flex-end; border-right: 4px solid var(--accent); padding-right: 12px; margin-bottom: 12px; }
+        .cust-name { font-size: 1.3rem; color: var(--text-main); font-weight: bold; line-height:1.4; }
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+        .stat-card { background: var(--bg-dark); border: 1px solid var(--border); border-radius: 6px; padding: 8px; text-align: center; }
+        .stat-value { font-size: 1.15rem; color: var(--accent); font-weight: bold; margin-top:4px; } 
+        .save-btn { width: 100%; background: var(--accent); color: #ffffff; padding: 12px; border-radius: 8px; border: none; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 1.1rem; }
+        
+        /* التعديل الجذري للإخفاء */
+        .hidden { display: none !important; }
+        
+        #loader { text-align: center; color: var(--accent); padding: 15px; font-size: 1.2rem; font-weight: bold; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.9); z-index: 1000; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .hist-item { background: var(--card-bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin-bottom: 6px; border-right: 4px solid var(--accent); }
+        .action-btn-icon { opacity: 0.6; transition: all 0.3s; }
+        .action-btn-icon:hover { opacity: 0.9; }
+        .action-btn-icon.active { opacity: 1 !important; transform: scale(1.08); }
+        
+        /* شريط المسؤول والباحث الثابت والمستقل */
+        .sticky-staff-bar {
+            position: -webkit-sticky;
+            position: sticky;
+            top: 0;
+            z-index: 99;
+            background: var(--card-bg);
+            border: 1px solid var(--accent);
+            border-radius: 10px;
+            padding: 10px;
+            margin-bottom: 12px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.06);
+        }
+        @keyframes pulse-muted-orange { 0% { box-shadow: 0 0 0 0 rgba(244, 121, 32, 0.4); } 70% { box-shadow: 0 0 0 8px rgba(244, 121, 32, 0); } 100% { box-shadow: 0 0 0 0 rgba(244, 121, 32, 0); } }
+        @keyframes pulse-muted-red-btn { 0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.4); } 70% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); } 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); } }
+
+        /* كود الإجبار للموبايل عشان الأسماء تنزل تحت بعض */
+        .responsive-staff-flex { display: flex; gap: 8px; flex-wrap: wrap; }
+        .responsive-staff-flex select { flex: 1 1 140px; min-width: 130px; }
+        
+        /* تنسيقات فورم الاستدلال والـ GPS */
+        .skip-trace-box { background: rgba(0, 86, 179, 0.03); border: 1px solid var(--info); padding: 12px; border-radius: 8px; margin-bottom: 12px; }
+        .gps-btn { background: #16a34a; color: white; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 100%; display: flex; justify-content: center; align-items: center; gap: 6px; transition: 0.3s; margin-bottom: 10px; }
+        .gps-btn:hover { background: #15803d; }
+    </style>
+</head>
+<body>
+
+<div id="loader"><i class="fas fa-sync fa-spin" style="font-size: 1.5rem; margin-bottom: 11px;"></i><br>نظام تطوير التحصيل الرقمي  (Please wait)DCS V6.5-S.Z</div>
+
+<div class="main-container">
+    <div id="trackingPage">
+        <div style="display: flex; justify-content: space-between; align-items: center; color: var(--text-dim); font-size: 0.75rem; margin-bottom: 12px; background: var(--card-bg); padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="flex: 1; text-align: center; font-weight: bold;">
+                <i class="fas fa-rocket" style="color: var(--accent);"></i>  Digital Collection System   (DCS V6.5 S.Z) - نظام التحصيل الرقمي المتطور 
+            </div>
+            <button onclick="openDashboard()" style="background:rgba(0,86,179,0.1); border:1px solid var(--info); color:var(--info); padding:4px 10px; border-radius:6px; cursor:pointer; display:flex; align-items:center; gap:4px; font-size:0.85rem; font-weight:bold; margin-left:6px;">
+                <i class="fas fa-chart-line"></i> لوحة المراقبة
+            </button>
+            <button onclick="toggleTheme()" style="background: rgba(244, 121, 32, 0.1); border: 1px solid var(--accent); color: var(--accent); padding: 4px 10px; border-radius: 6px; cursor: pointer; display: flex; align-items: center; gap: 4px; font-size: 0.85rem; font-weight: bold;">
+                <i id="themeIcon" class="fas fa-moon"></i> <span id="themeText">وضع ليلي</span>
+            </button>
+        </div>
+        
+        <div id="mandatoryAlert" class="hidden" style="background: rgba(239, 68, 68, 0.08); color: var(--danger); padding: 12px; border-radius: 8px; text-align: center; margin-bottom: 12px; border: 1px solid var(--danger);">
+            <i class="fas fa-exclamation-triangle" style="font-size: 1.4rem; color: var(--danger); margin-left: 8px; vertical-align: middle;"></i>
+            <strong style="font-size: 1.1rem; color: var(--danger);">تنبيه: لديك مواعيد اليوم!</strong>
+            <p style="font-size: 0.9rem; color: var(--text-dim); margin-top: 3px;">الرجاء مراجعة وإغلاق إجراءات العملاء المجدولين اليوم.</p>
+        </div>
+        
+        <div class="quick-access">
+            <div class="access-card" style="border-bottom-color: var(--info); grid-column: span 2;" onclick="filterBySchedule('tomorrow')">
+                <div class="access-info"><span>سداد باكر</span><strong id="risk-tomorrow">0</strong></div>
+            </div>
+            <div class="access-card" style="min-height: 55px;" onclick="filterByRisk('90')">
+                <div class="access-info"><span>دخول 90</span><strong id="risk-90" style="font-size: 0.85rem; line-height: 1.3;">-</strong></div>
+            </div>
+            <div class="access-card" style="min-height: 55px;" onclick="filterByRisk('180')">
+                <div class="access-info"><span>دخول 180</span><strong id="risk-180" style="font-size: 0.85rem; line-height: 1.3;">-</strong></div>
+            </div>
+        </div>
+
+        <div class="glass-card">
+            <div style="background: rgba(244, 121, 32, 0.06); border: 2px dashed var(--accent); padding: 10px; border-radius: 8px; margin-bottom: 15px;">
+                <label style="color: var(--accent); font-size: 1.05rem; margin-bottom: 8px;"><i class="fas fa-building"></i> يرجى اختيار المكتب أولاً:</label>
+                <select id="officeSel" onchange="fetchOfficeData()" style="border: 2px solid var(--accent); font-weight: bold; font-size: 1.1rem; cursor: pointer; box-shadow: 0 2px 5px rgba(244,121,32,0.15); margin-bottom: 0;"></select>
+            </div>
+            
+            <div class="stages-row">
+                <div class="stage-item track-stage active" onclick="setTrackStage('Under30', this)"><span class="stage-title">تحت 30</span><span id="sub-Under30" class="stage-sub">-</span></div>
+                <div class="stage-item track-stage" onclick="setTrackStage('30to60', this)"><span class="stage-title">30-60</span><span id="sub-30to60" class="stage-sub">-</span></div>
+                <div class="stage-item track-stage" onclick="setTrackStage('60to90', this)"><span class="stage-title">60-90</span><span id="sub-60to90" class="stage-sub">-</span></div>
+                <div class="stage-item track-stage" onclick="setTrackStage('90to180', this)"><span class="stage-title">90-180</span><span id="sub-90to180" class="stage-sub">-</span></div>
+                <div class="stage-item track-stage" onclick="setTrackStage('Over180', this)"><span class="stage-title">فوق 180</span><span id="sub-Over180" class="stage-sub">-</span></div>
+            </div>
+
+            <div style="display: flex; gap: 8px; margin-bottom: 12px;" class="track-filters">
+                <div id="cureFilterBtn" class="access-card" style="flex: 1; border-color: var(--danger); background: rgba(239, 68, 68, 0.02); justify-content: center; padding: 6px;" onclick="toggleCureFilter()">
+                    <div class="access-info" style="text-align: center;">
+                        <strong id="cureBtnText" style="color: var(--danger); font-size: 0.95rem;"><i class="fas fa-arrow-down"></i> عملاء نزول مرحلة</strong>
+                    </div>
+                </div>
+
+                <div id="fieldVisitBtn" class="access-card" style="flex: 1; border-color: var(--warning); background: rgba(250, 204, 21, 0.02); justify-content: center; padding: 6px;" onclick="filterByFieldVisitClick()">
+                    <div class="access-info" style="text-align: center;">
+                        <strong style="color: var(--warning); font-size: 0.95rem;"><i class="fas fa-walking"></i> نزول ميداني</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div id="stageCollectedBtn" class="access-card track-filters" style="border: 2px solid var(--accent); background: var(--text-main); justify-content: center; margin-bottom: 15px; padding: 12px; box-shadow: 0 4px 8px rgba(0,0,0,0.14);" onclick="filterByCollected()">
+                <div class="access-info" style="text-align: center;">
+                    <span style="color: var(--accent); font-weight: bold; font-size: 1rem; margin-bottom: 4px;"><i class="fas fa-handholding-usd"></i> ما تم تحصيله في هذه المرحلة</span>
+                    <strong id="stage-collected-text" style="color: #ffffff; font-size: 1.3rem;">0 عميل | 0 ج</strong>
+                </div>
+            </div>
+            
+            <div style="display: flex; gap: 6px; margin-bottom: 12px;">
+                <button id="keptPromiseBtn" onclick="toggleKeptPromise()" style="flex:1; padding: 8px; border-radius: 6px; background: rgba(34, 197, 94, 0.05); color: #16a34a; border: 1px solid #16a34a; font-weight: bold; cursor: pointer; font-size: 0.9rem; transition: 0.3s;"><i class="fas fa-handshake"></i> وعود مسددة</button>
+                <button id="brokenPromiseBtn" onclick="toggleBrokenPromise()" style="flex:1; padding: 8px; border-radius: 6px; background: rgba(239, 68, 68, 0.05); color: #dc2626; border: 1px solid #dc2626; font-weight: bold; cursor: pointer; font-size: 0.9rem; transition: 0.3s;"><i class="fas fa-heart-broken"></i> وعود مكسورة</button>
+            </div>
+
+            <div style="display:flex; gap:8px; margin-bottom:0;" id="dynamicRiskContainer">
+                <div id="dynamicRisk90Btn" class="access-card" style="flex: 1; border-color: var(--warning); background: rgba(250, 204, 21, 0.02); justify-content: center; padding: 6px;" onclick="toggleDynamicRiskFilter('90')">
+                    <div class="access-info" style="text-align: center;">
+                        <strong style="color: var(--warning); font-size: 0.9rem;"><i class="fas fa-exclamation-circle"></i> دخول 90 &nbsp;<span id="dyn-risk90-cnt" style="background:var(--warning); color:#000; padding:2px 8px; border-radius:10px; font-size:0.8rem;">0</span></strong>
+                    </div>
+                </div>
+                <div id="dynamicRisk180Btn" class="access-card" style="flex: 1; border-color: var(--danger); background: rgba(239, 68, 68, 0.02); justify-content: center; padding: 6px;" onclick="toggleDynamicRiskFilter('180')">
+                    <div class="access-info" style="text-align: center;">
+                        <strong style="color: var(--danger); font-size: 0.9rem;"><i class="fas fa-exclamation-triangle"></i> دخول 180 &nbsp;<span id="dyn-risk180-cnt" style="background:var(--danger); color:#fff; padding:2px 8px; border-radius:10px; font-size:0.8rem;">0</span></strong>
+                    </div>
+                </div>
+            </div>
+        </div> 
+        
+        <div class="sticky-staff-bar">
+            <div style="background: rgba(0, 86, 179, 0.05); border: 1px dashed var(--info); padding: 8px; border-radius: 8px; margin-bottom: 8px;">
+                <label style="color: var(--info); font-size: 0.9rem; margin-bottom: 6px;"><i class="fas fa-users-cog"></i> تصفية حسب المسؤول عن المرحلة :</label>
+                <div class="responsive-staff-flex">
+                    <select id="empSel" onchange="loadStaffForStage(); loadResForEmp();" style="margin-bottom:0; padding:8px; font-size:0.95rem; border: 1.5px solid var(--info); font-weight: bold; cursor: pointer;"></select>
+                    <select id="resSel" onchange="filter()" style="margin-bottom:0; padding:8px; font-size:0.95rem; border: 1.5px solid var(--info); font-weight: bold; cursor: pointer;"><option value="">-- اختر الباحث --</option></select>
+                </div>
+            </div>
+            
+           <div style="display: flex; gap: 6px; margin-bottom: 6px;">
+                <div id="card-today" style="flex: 1; background: rgba(239, 68, 68, 0.05); border: 1px solid var(--danger); border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 8px; cursor: pointer; color: var(--danger); font-weight: bold; min-height: 38px;" onclick="filterBySchedule('today')">
+                    <span id="text-today" style="font-size: 0.9rem;">مواعيد اليوم:</span>&nbsp;<strong id="risk-today" style="font-size: 1.1rem;">0</strong>
+                </div>
+                <div id="today-calls-badge" style="flex: 1; background: var(--info); border: 1px solid var(--info); border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 8px; color: white; font-weight: bold; font-size: 0.9rem; min-height: 38px;">
+                    <i class="fas fa-headset" style="margin-left: 4px;"></i> كلم 0 اليوم
+                </div>
+            </div>
+            
+            <div style="display: flex; gap: 6px;">
+                <div id="gps-stats-badge" style="flex: 1; background: rgba(22, 163, 74, 0.05); border: 1px solid #16a34a; border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 8px; color: #16a34a; font-weight: bold; font-size: 0.85rem; min-height: 38px; text-align: center;">
+                    <i class="fas fa-map-marker-alt" style="margin-left: 4px;"></i> زيارات بـ (GPS): <span id="gpsCountText">0</span>
+                </div>
+                <button id="unpaidFilterBtn" style="flex: 1; background: rgba(239, 68, 68, 0.05); border: 1px solid var(--danger); border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 8px; cursor: pointer; color: var(--danger); font-weight: bold; font-size: 0.9rem; transition: all 0.3s; min-height: 38px;" onclick="toggleUnpaidFilter()" title="إظهار العملاء المتعثرين فقط">
+                    غير مسددين:&nbsp;<span id="unpaidCountText" style="font-size: 1.1rem;">0</span>
+                </button>
+                <div id="emp-stats-badge" style="flex: 1; background: var(--accent); border: 1px solid var(--accent); border-radius: 6px; display: flex; align-items: center; justify-content: center; padding: 8px; color: white; font-weight: bold; font-size: 0.85rem; min-height: 38px; text-align: center;">
+                    إنجاز الموظف: 0 محصل | 0 ج
+                </div>
+            </div>
+        </div>
+
+        <div class="glass-card">
+            <div id="quotaBtnContainer" style="margin-bottom: 15px; margin-top: 5px;">
+                <button onclick="loadDailyQuota()" style="width: 100%; background: #1a2b4c; color: #f47920; border: 2px solid #f47920; padding: 12px; border-radius: 8px; font-size: 1.15rem; font-weight: bold; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.1); transition: 0.3s; animation: pulse-muted-orange 2s infinite;">
+                    <i class="fas fa-tasks"></i> تشغيل الواجب اليومي الإجباري (Daily Quota)
+                </button>
+            </div>
+
+            <div id="repoBtnContainer" class="hidden" style="margin-bottom: 15px; margin-top: 5px;">
+                <button onclick="loadRepossession()" style="width: 100%; background: #dc2626; color: white; border: 2px solid #991b1b; padding: 12px; border-radius: 8px; font-size: 1.15rem; font-weight: bold; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.1); transition: 0.3s; animation: pulse-muted-red-btn 2s infinite;">
+                    <i class="fas fa-search-location"></i> تشغيل مهام الاسترداد (Repossession)
+                </button>
+            </div>
+
+            <label><i class="fas fa-search"></i> بحث ذكي (برقم العضوية #APP، التليفون، أو الاسم)</label>
+            <div style="display:flex; gap:6px; margin-bottom: 10px;">
+                <input type="text" id="smartSearchInput" class="search-box" placeholder="إذا اخترت مكتباً، سيتم البحث داخله فوراً. وبدون مكتب يبحث في كل مكان..." style="margin-bottom:0;" oninput="handleSearchInput()" onkeypress="if(event.key === 'Enter') handleSearchEnter()">
+                <button onclick="handleSearchEnter()" style="background:var(--info); color:#fff; border:none; padding:0 15px; border-radius:6px; font-weight:bold; font-size:1rem; cursor:pointer; min-width:70px;"><i class="fas fa-search"></i> بحث</button>
+            </div>
+
+            <div style="background: rgba(34, 197, 94, 0.04); border: 2px dashed #16a34a; padding: 10px; border-radius: 8px; margin-top: 10px; margin-bottom: 10px;">
+                <div style="display:flex; gap:8px; align-items:flex-end;">
+                    <div style="flex:2;">
+                        <label style="color: #16a34a; font-size: 0.9rem; margin-bottom: 6px; font-weight: bold;"><i class="fas fa-user-check"></i> اختر العميل للمتابعة:</label>
+                        <select id="custSel" onchange="showCust()" style="margin-bottom:0; border: 2px solid #16a34a; font-weight: bold; font-size: 1rem; color: var(--text-main); cursor: pointer; box-shadow: 0 2px 4px rgba(34,197,94,0.1);"></select>
+                    </div>
+                    <div style="flex:1;">
+                        <label style="font-size: 0.85rem; margin-bottom: 6px;"><i class="fas fa-sort"></i> ترتيب حسب:</label>
+                        <select id="sortSel" onchange="filter()" style="margin-bottom:0; border: 1px solid var(--border); font-size: 0.9rem; padding: 8px 4px; cursor: pointer;">
+                            <option value="desc">الأعلى مبالغ</option>
+                            <option value="asc">الأقل مبالغ</option>
+                            <option value="alpha">أبجدي (الاسم)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="custDetails" class="hidden">
+                <div class="cust-header">
+                    <div id="cName" class="cust-name"></div>
+                    <div id="cPhoneDisplay" style="color: var(--info); font-size: 1.1rem; font-weight: bold; margin-top: 4px;"></div>
+                    <div style="display:flex; gap:12px; margin-top:10px; align-items: center;">
+                        <a id="waBtn" class="action-btn-icon" onclick="setMethod('wa')" target="_blank" style="color:#25d366; font-size:2.4rem; cursor:pointer;"><i class="fab fa-whatsapp"></i></a>
+                        <a id="callBtn" class="action-btn-icon" onclick="setMethod('call')" style="color:var(--info); font-size:2.4rem; cursor:pointer;"><i class="fas fa-phone-alt"></i></a>
+                        <a id="manualCollectBtn" onclick="manualCollect()" style="color:#facc15; font-size:2rem; cursor:pointer; margin-right:auto; margin-left:5px; background: rgba(250, 204, 21, 0.05); padding: 4px 12px; border-radius: 8px; border: 1px solid var(--warning);" title="تحصيل ميداني يدوي"><i class="fas fa-handholding-usd"></i> تم التحصيل</a>
+                    </div>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-card"><span style="font-size:0.8rem; color:var(--text-dim);">أصل المديونية</span><div id="cOldAmount" class="stat-value" style="color:var(--text-main);">0</div></div>
+                    <div class="stat-card"><span style="font-size:0.8rem; color:var(--text-dim);">تم سداده</span><div id="cPaidAmount" class="stat-value" style="color:var(--accent);">0</div></div>
+                    <div class="stat-card"><span style="font-size:0.8rem; color:var(--text-dim);">المتبقي</span><div id="cAmount" class="stat-value">0</div></div>
+                    <div class="stat-card"><span style="font-size:0.8rem; color:var(--text-dim);">تأخير فعلي</span><div id="cDelay" class="stat-value" style="color:var(--danger);">0</div></div>
+                    
+                    <div class="stat-card" style="grid-column: span 4; text-align: right; background: rgba(0, 86, 179, 0.03); border-color: var(--info);">
+                        <span style="font-size:0.8rem; color:var(--info); font-weight:bold;"><i class="fas fa-history"></i> تحليل سلوك السداد (تاريخ القسط السابق)</span>
+                        <div id="cPrevDelay" class="stat-value" style="color:var(--text-dim); font-size: 0.85rem; margin-top:4px; font-weight:normal;">جاري العمل على ربط هذه الخانة بقاعدة البيانات لتحليل تأخير الدفعات السابقة...</div>
+                    </div>
+                </div>
+
+                <button onclick="toggleSkipTrace()" style="width: 100%; background: rgba(0, 86, 179, 0.05); color: var(--info); border: 1px dashed var(--info); padding: 8px; border-radius: 8px; font-weight: bold; font-size: 0.95rem; cursor: pointer; margin-bottom: 10px; transition: 0.3s;"><i class="fas fa-search-plus"></i> تحديث بيانات الاستدلال ونقاط المجهود</button>
+                
+                <div id="skipTraceBox" class="skip-trace-box hidden">
+                    <button class="gps-btn" onclick="captureGPS()"><i class="fas fa-map-marker-alt"></i> تسجيل موقعي الحالي (GPS)</button>
+                    <input type="hidden" id="gpsLinkValue" value="">
+                    
+                    <div style="display:flex; gap:6px; margin-bottom:6px;">
+                        <input type="text" id="stNewPhone" placeholder="رقم هاتف جديد" style="flex:2; margin-bottom:0;">
+                    </div>
+                    <div style="display:flex; gap:6px; margin-bottom:6px;">
+                        <input type="text" id="stRefPhone" placeholder="هاتف استدلال" style="flex:1; margin-bottom:0;">
+                        <input type="text" id="stRefName" placeholder="الاسم" style="flex:1; margin-bottom:0;">
+                        <select id="stRefRel" style="flex:1; margin-bottom:0;">
+                            <option value="">-- القرابة --</option>
+                            <option value="أب/أم">أب/أم</option><option value="أخ/أخت">أخ/أخت</option>
+                            <option value="زوج/زوجة">زوج/زوجة</option><option value="صديق/زميل">صديق/زميل</option>
+                            <option value="عم/خال">عم/خال</option><option value="جار">جار</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; gap:6px; margin-bottom:6px;">
+                        <input type="text" id="stAddress" placeholder="عنوان جديد مكتشف" style="flex:2; margin-bottom:0;">
+                        <select id="stAddrType" style="flex:1; margin-bottom:0;">
+                            <option value="سكن">سكن</option><option value="عمل">عمل</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; gap:6px;">
+                        <input type="text" id="stCompany" placeholder="جهة العمل الفعلية" style="flex:1; margin-bottom:0;">
+                        <input type="text" id="stJob" placeholder="الوظيفة" style="flex:1; margin-bottom:0;">
+                    </div>
+                </div>
+                
+                <label>تحديث الحالة</label>
+                <select id="statusSel" onchange="checkFieldVisit()">
+                    <option value="لم يتم التواصل">اختر النتيجة...</option>
+                    <option value="وعد بالسداد">وعد بالسداد</option>
+                    <option value="جاري المتابعة">جاري المتابعة</option>
+                    <option value="تم إرسال رسالة">تم إرسال رسالة</option>
+                    <option value="نزول ميداني">نزول ميداني</option>
+                    <option value="تم التحصيل">تم التحصيل</option>
+                    <option value="تحويل قانوني">تحويل للإدارة القانونية</option>
+                    <option value="لا يرد">لا يرد</option>
+                    <option value="مغلق">مغلق</option>
+                </select>
+                <div style="display:flex; gap:8px;"><div style="flex:1;"><label>الموعد</label><input type="date" id="nextDate"></div><div style="flex:1;"><label>المتوقع</label><input type="number" id="expAmount" placeholder="0"></div></div>
+                <textarea id="colNotes" placeholder="تفاصيل المتابعة..." style="height: 80px; font-size:0.95rem;"></textarea>
+                <button class="save-btn" onclick="saveAction()"><i class="fas fa-save"></i> حفظ الإجراء وإرسال البيانات</button>
+                <div id="historyBox" class="hidden" style="margin-top:15px; border-top:1px solid var(--border); padding-top:10px;"><label><i class="fas fa-history"></i> سجل المتابعات</label><div id="historyList"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div style="text-align: center; margin-top: 25px; padding: 15px; border-top: 1px solid var(--border); color: var(--text-dim); font-size: 1rem;">
+        <i class="fas fa-shield-alt" style="color:var(--accent);"></i> تصميم وتطوير / <strong style="color:var(--text-main);">وليد الصيفي</strong>
+    </div>
+</div>
+
+<script>
+    // فحص وتطبيق الوضع الليلي المختار فوراً أثناء قراءة المتصفح للكود لتجنب حدوث وميض أبيض مفاجئ
+    if (localStorage.getItem('dcs-theme') === 'dark') {
+        document.body.classList.add('dark-theme');
+    }
+
+    document.addEventListener('contextmenu', function(event) { event.preventDefault(); });
+    document.addEventListener('keydown', function(e) {
+        if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && e.key === 'I') || (e.ctrlKey && e.key === 'u') || (e.ctrlKey && e.key === 'c') || (e.ctrlKey && e.key === 's') || (e.ctrlKey && e.key === 'p')) { e.preventDefault(); }
+    });
+
+    var STAGE_LABELS = { 'Paid': '✅ تم السداد / تسوية', 'Under30':'تحت 30', '30to60':'30-60', '60to90':'60-90', '90to180':'90-180', 'Over180':'فوق 180', 'Enter90': '🔴 دخول 90', 'Enter180': '🔴 دخول 180' };
+    
+    var masterDatabase = []; 
+    var database = [], staffData = [], currentStage = 'Under30', currentMethod = 'none';
+    var currentRisk = { appointmentsToday: 0, payTomorrow: 0, enter90: {oldCnt:0,currCnt:0,amt:0}, enter180: {oldCnt:0,currCnt:0,amt:0} };
+    var stageSummaryData = {};
+    var cureFilterActive = false; 
+    var unpaidFilterActive = false; 
+    var keptPromiseActive = false; 
+    var brokenPromiseActive = false; 
+    var dynamicRiskFilter = 'none'; 
+    // دالة إخفاء وإظهار شاشة التحميل
+    function toggleLoader(show) {
+        var loader = document.getElementById('loader');
+        if (loader) {
+            loader.style.display = show ? 'flex' : 'none';
+        }
+    }
+
+    window.onload = function() {
+        toggleLoader(true);
+        // مزامنة حالة الأزرار الخاصة بالوضع الليلي عند اكتمال تحميل الواجهة
+        updateThemeUI(document.body.classList.contains('dark-theme'));
+
+        var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxbnn3BUsDA9nY-aEmCi4QvyMdNlE63mm1sXmuO3jsYZ2g18rqkgJzM_C404V7GrBsG/exec';
+        
+        fetch(APPS_SCRIPT_URL + '?action=getEverything')
+            .then(function(response) { return response.json(); })
+            .then(function(result) {
+                if(result.error) {
+                    alert("خطأ في جلب البيانات: " + result.error); 
+                    toggleLoader(false); return;
+                }
+                
+                masterDatabase = result.clients || [];
+                staffData = result.staff || [];
+                
+                var os = document.getElementById('officeSel');
+                var html = '<option value="">-- اختر المكتب --</option>';
+                var offices = result.offices || [];
+                for(var i=0; i<offices.length; i++){
+                    html += '<option value="' + offices[i] + '">' + offices[i] + '</option>';
+                }
+                os.innerHTML = html;
+                
+                toggleLoader(false);
+            })
+            .catch(function(err) {
+                alert("تعذر الاتصال بالخادم: " + err);
+                toggleLoader(false);
+            });
+    };
+
+    function toggleTheme() {
+        var isDark = document.body.classList.toggle('dark-theme');
+        localStorage.setItem('dcs-theme', isDark ? 'dark' : 'light');
+        updateThemeUI(isDark);
+    }
+
+    function updateThemeUI(isDark) {
+        var icon = document.getElementById('themeIcon');
+        var text = document.getElementById('themeText');
+        if (icon && text) {
+            if (isDark) {
+                icon.className = 'fas fa-sun';
+                text.innerText = 'وضع نهاري';
+            } else {
+                icon.className = 'fas fa-moon';
+                text.innerText = 'وضع ليلي';
+            }
+        }
+    }
+
+    function toggleKeptPromise() {
+        keptPromiseActive = !keptPromiseActive;
+        brokenPromiseActive = false;
+        document.getElementById('keptPromiseBtn').style.background = keptPromiseActive ? '#16a34a' : 'rgba(34, 197, 94, 0.05)';
+        document.getElementById('keptPromiseBtn').style.color = keptPromiseActive ? 'white' : '#16a34a';
+        document.getElementById('brokenPromiseBtn').style.background = 'rgba(239, 68, 68, 0.05)';
+        document.getElementById('brokenPromiseBtn').style.color = '#dc2626';
+        filter();
+    }
+
+    function toggleBrokenPromise() {
+        brokenPromiseActive = !brokenPromiseActive;
+        keptPromiseActive = false;
+        document.getElementById('brokenPromiseBtn').style.background = brokenPromiseActive ? '#dc2626' : 'rgba(239, 68, 68, 0.05)';
+        document.getElementById('brokenPromiseBtn').style.color = brokenPromiseActive ? 'white' : '#dc2626';
+        document.getElementById('keptPromiseBtn').style.background = 'rgba(34, 197, 94, 0.05)';
+        document.getElementById('keptPromiseBtn').style.color = '#16a34a';
+        filter();
+    }
+    function clearPromises() {
+        keptPromiseActive = false;
+        brokenPromiseActive = false;
+        document.getElementById('keptPromiseBtn').style.background = 'rgba(34, 197, 94, 0.05)';
+        document.getElementById('keptPromiseBtn').style.color = '#16a34a';
+        document.getElementById('brokenPromiseBtn').style.background = 'rgba(239, 68, 68, 0.05)';
+        document.getElementById('brokenPromiseBtn').style.color = '#dc2626';
+    }
+
+    function recalculateOfficeStats(localDB) {
+        var summary = {
+          'Paid':{count:0, totalAmount:0, collectedAmount:0, collectedCount:0},
+          'Under30':{count:0, totalAmount:0, collectedAmount:0, collectedCount:0},
+          '30to60':{count:0, totalAmount:0, collectedAmount:0, collectedCount:0},
+          '60to90':{count:0, totalAmount:0, collectedAmount:0, collectedCount:0},
+          '90to180':{count:0, totalAmount:0, collectedAmount:0, collectedCount:0},
+          'Over180':{count:0, totalAmount:0, collectedAmount:0, collectedCount:0}
+        };
+        var riskCounts = {
+            appointmentsToday: 0, payTomorrow: 0,
+            enter90: {oldCnt: 0, currCnt: 0, amt: 0, collAmt: 0, rollbackCnt: 0, rollbackAmt: 0},
+            enter180: {oldCnt: 0, currCnt: 0, amt: 0, collAmt: 0, rollbackCnt: 0, rollbackAmt: 0}
+        };
+
+        var today = new Date(); today.setHours(0,0,0,0); var todayTime = today.getTime();
+        var tomorrow = new Date(); tomorrow.setDate(today.getDate() + 1); tomorrow.setHours(0,0,0,0); var tomorrowTime = tomorrow.getTime();
+
+        for(var i=0; i<localDB.length; i++) {
+            var c = localDB[i];
+            var iStage = c.stage;
+            var collectedFromClient = Math.max(0, c.oldAmount - c.amount);
+
+            if(summary[iStage]) {
+                summary[iStage].count++;
+                summary[iStage].totalAmount += c.oldAmount;
+                summary[iStage].collectedAmount += collectedFromClient;
+                if(collectedFromClient > 0) summary[iStage].collectedCount++;
+            }
+
+            if(c.nextActionDate === todayTime) riskCounts.appointmentsToday++;
+            if(c.nextActionDate === tomorrowTime) riskCounts.payTomorrow++;
+
+            if(iStage === '60to90' && c.delay >= 75) {
+                riskCounts.enter90.oldCnt++;
+                riskCounts.enter90.collAmt += collectedFromClient;
+                if(c.amount > 0) { riskCounts.enter90.currCnt++; riskCounts.enter90.amt += c.amount; }
+                if(c.isRollBack) { riskCounts.enter90.rollbackCnt++; riskCounts.enter90.rollbackAmt += c.amount; }
+            }
+            if(iStage === '90to180' && c.delay >= 165) {
+                riskCounts.enter180.oldCnt++;
+                riskCounts.enter180.collAmt += collectedFromClient;
+                if(c.amount > 0) { riskCounts.enter180.currCnt++; riskCounts.enter180.amt += c.amount; }
+                if(c.isRollBack) { riskCounts.enter180.rollbackCnt++; riskCounts.enter180.rollbackAmt += c.amount; }
+            }
+        }
+        currentRisk = riskCounts;
+        updateRiskUI();
+        updateStageCounts(summary);
+    }
+
+    var searchTimeout = null; // متغير لحفظ وقت التأخير
+
+    function handleSearchInput() {
+        // إلغاء أي بحث قديم لو المستخدم لسه بيكتب
+        clearTimeout(searchTimeout);
+        
+        // تنفيذ البحث فقط بعد توقف المستخدم عن الكتابة لمدة نصف ثانية
+        searchTimeout = setTimeout(function() {
+            var office = document.getElementById('officeSel').value;
+            if (office !== "") filter(); 
+        }, 500); 
+    }
+
+    function handleSearchEnter() {
+        var office = document.getElementById('officeSel').value;
+        if (office === "") executeGlobalSearch(); 
+        else filter(); 
+    }
+
+    function executeGlobalSearch() {
+        var query = document.getElementById('smartSearchInput').value.trim().toLowerCase();
+        if(!query || query.length < 2) return alert("يرجى إدخل حرفين أو رقمين على الأقل للبحث العام.");
+
+        var matches = masterDatabase.filter(function(c) {
+            var id = c.id ? c.id.toLowerCase() : "";
+            var name = c.name ? c.name.toLowerCase() : "";
+            var phone = c.phone ? c.phone.toString().toLowerCase() : "";
+            return id.indexOf(query) !== -1 || name.indexOf(query) !== -1 || phone.indexOf(query) !== -1;
+        });
+
+        if(matches.length === 0) return alert("لم يتم العثور على أي عميل يطابق بحثك.");
+
+        database = matches; 
+        var btns = document.querySelectorAll('.track-stage');
+        for(var i=0; i<btns.length; i++) btns[i].classList.remove('active');
+        
+        document.getElementById('empSel').innerHTML = '<option value="">-- بحث عام --</option>';
+        document.getElementById('resSel').innerHTML = '<option value="">-- بحث عام --</option>';
+        
+        filter(); 
+        
+        if(matches.length === 1) {
+            document.getElementById('custSel').value = matches[0].id;
+            showCust();
+        } else { document.getElementById('custDetails').classList.add('hidden'); }
+    }
+
+    function fetchOfficeData() {
+        var office = document.getElementById('officeSel').value;
+        document.getElementById('smartSearchInput').value = "";
+        
+        if(office === "") {
+            database = [];
+            currentRisk = { appointmentsToday: 0, payTomorrow: 0, enter90: {oldCnt:0,currCnt:0,amt:0}, enter180: {oldCnt:0,currCnt:0,amt:0} };
+            updateRiskUI();
+            updateStageCounts({});
+            updateCustList([], 'اختر مكتباً');
+            return;
+        }
+
+        database = masterDatabase.filter(function(c) { return c.officeName === office; });
+        recalculateOfficeStats(database);
+        loadStaffForStage(); 
+    }
+
+    function updateRiskUI() {
+        var r90 = currentRisk.enter90 || {oldCnt:0,currCnt:0,amt:0,collAmt:0,rollbackCnt:0,rollbackAmt:0};
+        var html90 = '<span style="color:var(--text-main);">' + r90.oldCnt + ' عميل (سابقاً)</span><br>' +
+                     '<span style="color:var(--accent); font-weight:bold;">' + r90.currCnt + ' حالياً | ' + r90.amt.toLocaleString() + ' ج</span><br>' +
+                     '<span style="color:#16a34a; font-size:0.85rem; font-weight:bold;">تم تحصيله: ' + r90.collAmt.toLocaleString() + ' ج</span>';
+        if(r90.rollbackCnt > 0) html90 += '<br><span style="color:var(--danger); font-size:0.85rem; cursor:pointer;" onclick="event.stopPropagation(); filterByRollback(\'60to90\')">⬇️ نزول مرحلة أعلى: ' + r90.rollbackCnt + ' عميل (' + r90.rollbackAmt.toLocaleString() + ' ج)</span>';
+        document.getElementById('risk-90').innerHTML = html90;
+        
+        var r180 = currentRisk.enter180 || {oldCnt:0,currCnt:0,amt:0,collAmt:0,rollbackCnt:0,rollbackAmt:0};
+        var html180 = '<span style="color:var(--text-main);">' + r180.oldCnt + ' عميل (سابقاً)</span><br>' +
+                      '<span style="color:var(--accent); font-weight:bold;">' + r180.currCnt + ' حالياً | ' + r180.amt.toLocaleString() + ' ج</span><br>' +
+                      '<span style="color:#16a34a; font-size:0.85rem; font-weight:bold;">تم تحصيله: ' + r180.collAmt.toLocaleString() + ' ج</span>';
+        if(r180.rollbackCnt > 0) html180 += '<br><span style="color:var(--danger); font-size:0.85rem; cursor:pointer;" onclick="event.stopPropagation(); filterByRollback(\'90to180\')">⬇️ نزول مرحلة أعلى: ' + r180.rollbackCnt + ' عميل (' + r180.rollbackAmt.toLocaleString() + ' ج)</span>';
+        document.getElementById('risk-180').innerHTML = html180;
+    }
+
+    function updateStageCounts(summary) {
+        stageSummaryData = summary || {};
+        for (var s in stageSummaryData) {
+            var el = document.getElementById('sub-' + s);
+            if (el) {
+                var d = stageSummaryData[s];
+                var pctCount = d.count > 0 ? Math.round((d.collectedCount / d.count) * 100) : 0;
+                var pctAmt = d.totalAmount > 0 ? ((d.collectedAmount / d.totalAmount) * 100).toFixed(1) : 0;
+                el.innerHTML = '<span style="color:var(--text-main); font-weight:bold;">' + d.count + ' عميل | ' + d.totalAmount.toLocaleString() + ' ج</span><br>' +
+                               '<span style="font-size:0.8rem; color:var(--text-dim);">سدد: ' + d.collectedCount + ' عميل (' + pctCount + '%)</span><br>' +
+                               '<span style="font-size:0.8rem; color:#16a34a; font-weight:bold;">محصل: ' + d.collectedAmount.toLocaleString() + ' ج (' + pctAmt + '%)</span>';
+            }
+        }
+        updateStageCollectedUI();
+    }
+
+    function updateStageCollectedUI() {
+        if (stageSummaryData[currentStage]) {
+            var count = stageSummaryData[currentStage].collectedCount || 0;
+            var amount = stageSummaryData[currentStage].collectedAmount || 0;
+            document.getElementById('stage-collected-text').innerText = count + ' عميل | ' + amount.toLocaleString() + ' ج';
+        } else {
+            document.getElementById('stage-collected-text').innerText = '0 عميل | 0 ج';
+        }
+    }
+
+    function loadStaffForStage() {
+        var office = document.getElementById('officeSel').value;
+        var currentEmp = document.getElementById('empSel').value;
+        
+        var filteredStaff = [];
+        for(var i=0; i<staffData.length; i++){
+            var s = staffData[i];
+            if ((!s.stage || s.stage === currentStage || s.stage === "") && (office === "" || s.office.indexOf(office) !== -1)) {
+                filteredStaff.push(s);
+            }
+        }
+        
+        var es = document.getElementById('empSel');
+        var html = '<option value="">-- المسؤول --</option>'; 
+        for(var i=0; i<filteredStaff.length; i++){
+            html += '<option value="' + filteredStaff[i].empName + '">' + filteredStaff[i].empName + '</option>';
+        }
+        es.innerHTML = html;
+        if(currentEmp) es.value = currentEmp;
+    }
+
+    function loadResForEmp() {
+        var empName = document.getElementById('empSel').value;
+        var currentRes = document.getElementById('resSel').value;
+        
+        var staffEntry = null;
+        for(var i=0; i<staffData.length; i++){
+            if(staffData[i].empName === empName && (!staffData[i].stage || staffData[i].stage === currentStage || staffData[i].stage === "")) {
+                staffEntry = staffData[i]; break;
+            }
+        }
+        
+        var rs = document.getElementById('resSel');
+        var html = '';
+        if(staffEntry && staffEntry.researchers) {
+            var list = staffEntry.researchers.split(/[,،\n]/);
+            html += '<option value="ALL_STAFF_RES">كل باحثين الموظف</option>';
+            for(var i=0; i<list.length; i++){
+                var r = list[i].trim();
+                if(r) html += '<option value="' + r + '">' + r + '</option>';
+            }
+        } else {
+            html += '<option value="ALL_OFFICE_RES">كل باحثين المرحلة</option>';
+            var uniqueRes = {};
+            for(var i=0; i<database.length; i++){
+                if(database[i].stage === currentStage) uniqueRes[database[i].responsible] = true;
+            }
+            for(var r in uniqueRes) {
+                if(r && r !== "بدون باحث") html += '<option value="' + r + '">' + r + '</option>';
+            }
+        }
+        
+        rs.innerHTML = html;
+        if(currentRes) rs.value = currentRes;
+        filter();
+    }
+
+    function toggleDynamicRiskFilter(type) {
+    clearPromises();
+        if (dynamicRiskFilter === type) {
+            dynamicRiskFilter = 'none';
+            document.getElementById('dynamicRisk90Btn').style.background = 'rgba(250, 204, 21, 0.02)';
+            document.getElementById('dynamicRisk180Btn').style.background = 'rgba(239, 68, 68, 0.02)';
+        } else {
+            dynamicRiskFilter = type;
+            if (type === '90') {
+                document.getElementById('dynamicRisk90Btn').style.background = 'rgba(250, 204, 21, 0.15)';
+                document.getElementById('dynamicRisk180Btn').style.background = 'rgba(239, 68, 68, 0.02)';
+            } else {
+                document.getElementById('dynamicRisk90Btn').style.background = 'rgba(250, 204, 21, 0.02)';
+                document.getElementById('dynamicRisk180Btn').style.background = 'rgba(239, 68, 68, 0.15)';
+            }
+        }
+        filter();
+    }
+
+    function toggleCureFilter() {
+    clearPromises();
+        cureFilterActive = !cureFilterActive;
+        document.getElementById('cureFilterBtn').style.background = cureFilterActive ? 'rgba(239, 68, 68, 0.1)' : 'rgba(239, 68, 68, 0.02)';
+        filter();
+    }
+
+    function toggleUnpaidFilter() {
+        unpaidFilterActive = !unpaidFilterActive;
+        var btn = document.getElementById('unpaidFilterBtn');
+        if (unpaidFilterActive) {
+            btn.style.background = 'var(--danger)';
+            btn.style.color = 'white';
+        } else {
+            btn.style.background = 'rgba(239, 68, 68, 0.05)';
+            btn.style.color = 'var(--danger)';
+        }
+        filter();
+    }
+
+    function filterByFieldVisitClick() {
+        clearPromises();
+        var filtered = [];
+        for(var i=0; i<database.length; i++){
+            if(database[i].stage === currentStage && database[i].method === 'field') filtered.push(database[i]);
+        }
+        updateCustList(filtered, 'نزول ميداني (' + STAGE_LABELS[currentStage] + ')');
+    }
+
+    function updateDynamicStats(currentFilteredList) {
+        var collectedCount = 0;
+        var collectedAmount = 0;
+        var fieldCnt = 0;
+        var fieldAmt = 0;
+        var todayCnt = 0;
+        var tmwCnt = 0;
+        var unpaidCnt = 0; 
+        var callsToday = 0;
+        var gpsVisits = 0; // متغير عداد الـ GPS
+        
+        var today = new Date(); today.setHours(0,0,0,0); var todayTime = today.getTime();
+        var tmw = new Date(); tmw.setDate(today.getDate()+1); tmw.setHours(0,0,0,0); var tmwTime = tmw.getTime();
+
+        for(var i=0; i<currentFilteredList.length; i++){
+            var c = currentFilteredList[i];
+            var isFullyPaid = (c.amount <= 0 || c.lastStatus === "تم التحصيل" || c.lastStatus === "تحويل قانوني");
+            
+            if(c.amount < c.oldAmount || (isFullyPaid && c.lastStatus !== "تحويل قانوني")) {
+                collectedCount++;
+                collectedAmount += Math.max(0, c.oldAmount - c.amount);
+            }
+            if(c.method === 'field') { fieldCnt++; fieldAmt += c.amount; }
+            if(c.nextActionDate === todayTime && c.lastStatus !== "تحويل قانوني") todayCnt++;
+            if(c.nextActionDate === tmwTime) tmwCnt++;
+            
+            if(c.actionToday) callsToday++;
+            if(c.method === 'GPS_FIELD' || (c.lastStatus && c.lastStatus.includes("ميداني"))) gpsVisits++;
+            
+            if (!isFullyPaid) unpaidCnt++;
+        }
+        
+        document.getElementById('emp-stats-badge').innerText = 'إنجاز الموظف: ' + collectedCount + ' محصل | ' + collectedAmount.toLocaleString() + ' ج';
+        document.getElementById('risk-today').innerText = todayCnt;
+        document.getElementById('today-calls-badge').innerHTML = '<i class="fas fa-headset"></i> كلم ' + callsToday + ' اليوم';
+        
+        document.getElementById('gpsCountText').innerText = gpsVisits; // تحديث واجهة الـ GPS
+        
+        document.getElementById('fieldVisitBtn').innerHTML = '<div class="access-info" style="text-align: center;"><strong style="color: var(--warning); font-size: 0.95rem;"><i class="fas fa-walking"></i> نزول ميداني (' + fieldCnt + ')</strong><span style="color:var(--text-main); font-size:0.8rem; display:block;">إجمالي: ' + fieldAmt.toLocaleString() + ' ج</span></div>';
+        document.getElementById('unpaidCountText').innerText = unpaidCnt; 
+
+        var alertBox = document.getElementById('mandatoryAlert');
+        var todayCard = document.getElementById('card-today');
+        var todayText = document.getElementById('text-today');
+        
+        var empName = document.getElementById('empSel').value;
+        if (todayCnt > 0 && empName !== "") {
+            alertBox.classList.remove('hidden');
+            todayCard.classList.add('pulse-urgent');
+            todayText.classList.add('text-urgent');
+        } else {
+            alertBox.classList.add('hidden');
+            todayCard.classList.remove('pulse-urgent');
+            todayText.classList.remove('text-urgent');
+        }
+    }
+
+    function filter() {
+        var office = document.getElementById('officeSel').value;
+        var searchVal = document.getElementById('smartSearchInput').value.toLowerCase().trim();
+        var filtered = [];
+        
+        var resValue = document.getElementById('resSel').value;
+        var empName = document.getElementById('empSel').value;
+        
+        if(office !== "") {
+            var risk90Cnt = 0;
+            var risk180Cnt = 0;
+            var targetResList = [];
+            
+            if (resValue === "ALL_STAFF_RES" && empName) {
+                for(var i=0; i<staffData.length; i++){
+                    if(staffData[i].empName === empName && staffData[i].researchers){
+                        var parts = staffData[i].researchers.split(/[,،\n]/);
+                        for(var j=0; j<parts.length; j++) targetResList.push(parts[j].trim());
+                    }
+                }
+            } else if (resValue && resValue !== "ALL_OFFICE_RES" && resValue !== "ALL_STAFF_RES") {
+                targetResList = [resValue];
+            }
+
+            for(var i=0; i<database.length; i++){
+                var x = database[i];
+                var matchesRes = true;
+                if (resValue === "ALL_STAFF_RES") {
+                    matchesRes = targetResList.indexOf(x.responsible) !== -1;
+                } else if (resValue && resValue !== "ALL_OFFICE_RES" && resValue !== "ALL_STAFF_RES") {
+                    matchesRes = targetResList.indexOf(x.responsible) !== -1;
+                }
+                
+                if (matchesRes) {
+                    if (x.stage === '60to90' && x.delay >= 75) risk90Cnt++;
+                    if (x.stage === '90to180' && x.delay >= 165) risk180Cnt++;
+                }
+            }
+            
+            var dyn90 = document.getElementById('dyn-risk90-cnt');
+            var dyn180 = document.getElementById('dyn-risk180-cnt');
+            if(dyn90) dyn90.innerText = risk90Cnt;
+            if(dyn180) dyn180.innerText = risk180Cnt;
+        }
+
+        if (office === "") {
+            filtered = database.slice(); 
+            if (searchVal) {
+                var tempGlobal = [];
+                for(var i=0; i<filtered.length; i++){
+                    var n = filtered[i].name ? filtered[i].name.toLowerCase() : "";
+                    var p = filtered[i].phone ? filtered[i].phone.toString().toLowerCase() : "";
+                    var id = filtered[i].id ? filtered[i].id.toString().toLowerCase() : "";
+                    if(n.indexOf(searchVal) !== -1 || p.indexOf(searchVal) !== -1 || id.indexOf(searchVal) !== -1) tempGlobal.push(filtered[i]);
+                }
+                filtered = tempGlobal;
+            }
+        } 
+        else {
+            for(var i=0; i<database.length; i++){
+                if (dynamicRiskFilter === '90') {
+                    if(database[i].stage === '60to90' && database[i].delay >= 75) filtered.push(database[i]);
+                } else if (dynamicRiskFilter === '180') {
+                    if(database[i].stage === '90to180' && database[i].delay >= 165) filtered.push(database[i]);
+                } else if(cureFilterActive) {
+                    if(database[i].isRollBack && database[i].upStage === currentStage) filtered.push(database[i]);
+                } else {
+                    if(database[i].stage === currentStage) {
+                        filtered.push(database[i]); 
+                    }
+                }
+            }
+
+            var resList = [];
+            if (resValue === "ALL_STAFF_RES") {
+                for(var i=0; i<staffData.length; i++){
+                    if(staffData[i].empName === empName && staffData[i].researchers){
+                        var parts = staffData[i].researchers.split(/[,،\n]/);
+                        for(var j=0; j<parts.length; j++) {
+                            var rName = parts[j].trim();
+                            if(rName && resList.indexOf(rName) === -1) resList.push(rName);
+                        }
+                    }
+                }
+                var temp = [];
+                for(var i=0; i<filtered.length; i++){
+                    if(resList.indexOf(filtered[i].responsible) !== -1) temp.push(filtered[i]);
+                }
+                filtered = temp;
+            } else if (resValue && resValue !== "ALL_OFFICE_RES" && resValue !== "ALL_STAFF_RES") {
+                var temp = [];
+                for(var i=0; i<filtered.length; i++){
+                    if(filtered[i].responsible === resValue) temp.push(filtered[i]);
+                }
+                filtered = temp;
+            }
+
+            if (searchVal) {
+                var temp = [];
+                for(var i=0; i<filtered.length; i++){
+                    var n = filtered[i].name ? filtered[i].name.toLowerCase() : "";
+                    var p = filtered[i].phone ? filtered[i].phone.toString().toLowerCase() : "";
+                    var id = filtered[i].id ? filtered[i].id.toString().toLowerCase() : "";
+                    if(n.indexOf(searchVal) !== -1 || p.indexOf(searchVal) !== -1 || id.indexOf(searchVal) !== -1) temp.push(filtered[i]);
+                }
+                filtered = temp;
+            }
+        }
+
+        updateDynamicStats(filtered); 
+
+        if (keptPromiseActive) {
+            var tempKept = [];
+            for(var i=0; i<filtered.length; i++){
+                if ((filtered[i].amount < filtered[i].oldAmount) && (filtered[i].lastStatus === "وعد بالسداد" || filtered[i].nextActionDate)) {
+                    tempKept.push(filtered[i]);
+                }
+            }
+            filtered = tempKept;
+        }
+
+        if (brokenPromiseActive) {
+            var tempBroken = [];
+            var todayStart = new Date(); todayStart.setHours(0,0,0,0);
+            for(var i=0; i<filtered.length; i++){
+                if (filtered[i].nextActionDate && filtered[i].nextActionDate < todayStart.getTime() && filtered[i].amount >= filtered[i].oldAmount) {
+                    tempBroken.push(filtered[i]);
+                }
+            }
+            filtered = tempBroken;
+        }
+
+        if (unpaidFilterActive) {
+            var tempUnpaid = [];
+            for(var i=0; i<filtered.length; i++){
+                var isFullyPaid = (filtered[i].amount <= 0 || filtered[i].lastStatus === "تم التحصيل");
+                if (!isFullyPaid) tempUnpaid.push(filtered[i]);
+            }
+            filtered = tempUnpaid;
+        }
+
+        var sortType = document.getElementById('sortSel').value;
+        filtered.sort(function(a, b) {
+            if (sortType === 'desc') return b.amount - a.amount;
+            if (sortType === 'asc') return a.amount - b.amount;
+            if (sortType === 'alpha') {
+                var nameA = a.name || "";
+                var nameB = b.name || "";
+                return nameA.localeCompare(nameB, 'ar'); 
+            }
+            return 0;
+        });
+
+        var listLabel = office === "" ? 'نتائج البحث العام' : 
+            (dynamicRiskFilter !== 'none' ? 'دخول ' + dynamicRiskFilter : 
+            (cureFilterActive ? 'عملاء النزول' : 
+            (keptPromiseActive ? 'وعود مسددة' : 
+            (brokenPromiseActive ? 'وعود مكسورة' : 'اختيار عميل'))));
+            
+        updateCustList(filtered, listLabel);
+    }
+
+    function updateCustList(list, label) {
+        var cs = document.getElementById('custSel');
+        var html = '<option value="">-- ' + label + ' (' + list.length + ') --</option>'; 
+        // عرض أول 300 عميل فقط لتخفيف الحمل على المتصفح
+        var limit = Math.min(list.length, 300);
+        for(var i=0; i<limit; i++){
+            var c = list[i];
+            var icon = '';
+            
+            if (c.hasAction) {
+                if (c.method === 'wa') icon = '💬 ';
+                else if (c.method === 'field' || c.method === 'GPS_FIELD') icon = '📍 ';
+                else icon = '📞 '; 
+            }
+            
+            var isFullyPaid = (c.amount <= 0 || c.lastStatus === "تم التحصيل");
+            var paidText = isFullyPaid ? ' (سدد ✅)' : (c.amount < c.oldAmount ? ' (سدد جزئي)' : '');
+            var cureIcon = c.isRollBack && !isFullyPaid ? ' ⬇️🔴' : '';
+
+            var paidAmt = Math.max(0, c.oldAmount - c.amount);
+            var amountDisplay = '[أصل: ' + c.oldAmount.toLocaleString() + ' | سدد: ' + paidAmt.toLocaleString() + ' | باقي: ' + c.amount.toLocaleString() + ']';
+            if (isFullyPaid) amountDisplay = '[خالص]';
+            
+            html += '<option value="' + c.id + '">' + icon + c.name + paidText + cureIcon + ' - ' + amountDisplay + '</option>';
+        }
+        cs.innerHTML = html; 
+    }
+
+    function showCust() {
+        var id = document.getElementById('custSel').value;
+        var c = null;
+        for(var i=0; i<database.length; i++){
+            if(database[i].id === id) { c = database[i]; break; }
+        }
+        
+        if(c) {
+            document.getElementById('statusSel').value = "لم يتم التواصل";
+            document.getElementById('nextDate').value = "";
+            document.getElementById('colNotes').value = "";
+            document.getElementById('expAmount').value = "";
+            currentMethod = 'none';
+            document.getElementById('waBtn').classList.remove('active');
+            document.getElementById('callBtn').classList.remove('active');
+            
+            document.getElementById('custDetails').classList.remove('hidden');
+            
+            // تصفير فورم الاستدلال
+            document.getElementById('skipTraceBox').classList.add('hidden');
+            document.getElementById('gpsLinkValue').value = "";
+            if(document.getElementById('stNewPhone')) document.getElementById('stNewPhone').value = ""; 
+            if(document.getElementById('stRefPhone')) document.getElementById('stRefPhone').value = ""; 
+            if(document.getElementById('stRefName')) document.getElementById('stRefName').value = "";
+            if(document.getElementById('stAddress')) document.getElementById('stAddress').value = ""; 
+            if(document.getElementById('stCompany')) document.getElementById('stCompany').value = ""; 
+            if(document.getElementById('stJob')) document.getElementById('stJob').value = "";
+
+            var nameHtml = c.name;
+            var isFullyPaid = (c.amount <= 0 || c.lastStatus === "تم التحصيل");
+            
+            var displayStage = STAGE_LABELS[c.stage] || c.stage;
+            var displayOffice = c.officeName || "غير محدد";
+            nameHtml += '<br><span style="color:var(--info); font-size:0.95rem; font-weight:normal; background: rgba(0, 86, 179, 0.05); padding: 2px 8px; border-radius: 5px; display: inline-block; margin-top: 4px;">🏢 مكتب: <strong>' + displayOffice + '</strong> | 📊 مرحلة: <strong>' + displayStage + '</strong></span>';
+
+            if (isFullyPaid) nameHtml += ' <br><span style="color:#ffffff; font-size:1rem; font-weight:bold; display:inline-block; margin-top:4px; background:#16a34a; padding:3px 6px; border-radius:4px;">✅ العميل سدد بالكامل</span>';
+            else if (c.amount < c.oldAmount) nameHtml += ' <br><span style="color:var(--text-main); font-size:0.95rem; font-weight:bold; display:inline-block; margin-top:4px; background:var(--warning); padding:3px 6px; border-radius:4px;">⚠️ سدد جزء من المديونية</span>';
+
+            if(c.isRollBack) nameHtml += '<br><span style="color:var(--danger); font-size:0.85rem; display:inline-block; margin-top:6px;">⬇️🔴 نزول من مرحلة أعلى: كان في (' + c.oldStageName + ')</span>';
+            
+            document.getElementById('cName').innerHTML = nameHtml;
+            
+            var rawPhone = c.phone.toString().replace(/\D/g, ''); 
+            if (rawPhone.substring(0,4) === '0020') rawPhone = rawPhone.substring(4);
+            else if (rawPhone.substring(0,2) === '20') rawPhone = rawPhone.substring(2);
+            else if (rawPhone.substring(0,1) === '0') rawPhone = rawPhone.substring(1);
+            
+            document.getElementById('cPhoneDisplay').innerText = "رقم الهاتف: 0" + rawPhone;
+            document.getElementById('callBtn').href = "tel:0" + rawPhone;
+            document.getElementById('waBtn').href = "https://wa.me/20" + rawPhone;
+
+            var paidVal = Math.max(0, c.oldAmount - c.amount);
+            document.getElementById('cOldAmount').innerText = c.oldAmount.toLocaleString() + ' ج';
+            document.getElementById('cPaidAmount').innerText = paidVal.toLocaleString() + ' ج';
+
+            if (isFullyPaid) document.getElementById('cAmount').innerHTML = '<span style="color:#16a34a;">0 ج (خالص) ✅</span>';
+            else document.getElementById('cAmount').innerText = c.amount.toLocaleString() + " ج";
+
+            document.getElementById('cDelay').innerText = c.delay + " يوم";
+            loadHistory(id);
+        }
+    }
+
+    function setMethod(m) {
+        currentMethod = m;
+        document.getElementById('waBtn').classList.remove('active');
+        document.getElementById('callBtn').classList.remove('active');
+        if (m === 'wa') document.getElementById('waBtn').classList.add('active');
+        if (m === 'call') document.getElementById('callBtn').classList.add('active');
+        if(document.getElementById('statusSel').value === "لم يتم التواصل") {
+             if (m === 'wa') document.getElementById('statusSel').value = "تم إرسال رسالة";
+        }
+    }
+
+    // دوال الاستدلال والـ GPS
+    function toggleSkipTrace() { document.getElementById('skipTraceBox').classList.toggle('hidden'); }
+
+    function captureGPS() {
+        if ("geolocation" in navigator) {
+            navigator.geolocation.getCurrentPosition(function(position) {
+                var lat = position.coords.latitude;
+                var lng = position.coords.longitude;
+                // تعديل الرابط ليكون رابط خرائط جوجل الرسمي والصحيح
+                var link = "https://maps.google.com/?q=" + lat + "," + lng;
+                document.getElementById('gpsLinkValue').value = link;
+                currentMethod = 'GPS_FIELD';
+                document.getElementById('statusSel').value = "نزول ميداني";
+                alert("📍 تم التقاط الموقع بنجاح واستخلاص الرابط الجغرافي.");
+            }, function(error) { alert("فشل التقاط الموقع. الرجاء تفعيل خدمات الـ GPS من إعدادات الهاتف."); });
+        } else { alert("متصفحك لا يدعم تحديد الموقع."); }
+    }
+
+    function checkFieldVisit() { 
+        if(document.getElementById('statusSel').value === "نزول ميداني" && currentMethod !== 'GPS_FIELD') {
+            currentMethod = "field"; 
+        }
+    }
+
+    function manualCollect() {
+        var amt = prompt("أدخل المبلغ المحصل يدوياً من العميل:");
+        if(!amt || isNaN(amt) || amt <= 0) return;
+        document.getElementById('statusSel').value = "تم التحصيل";
+        document.getElementById('expAmount').value = amt;
+        currentMethod = 'field'; 
+        document.getElementById('colNotes').value = "تحصيل ميداني يدوي بقيمة: " + amt + " ج";
+        saveAction();
+    }
+
+    function loadHistory(custId) {
+        document.getElementById('historyBox').classList.remove('hidden');
+        document.getElementById('historyList').innerHTML = '<p>تحميل السجل...</p>';
+        fetch('https://script.google.com/macros/s/AKfycbxbnn3BUsDA9nY-aEmCi4QvyMdNlE63mm1sXmuO3jsYZ2g18rqkgJzM_C404V7GrBsG/exec?action=getCustomerHistory&custId=' + encodeURIComponent(custId))
+            .then(function(r){ return r.json(); })
+            .then(function(history) {
+                var html = '';
+                if(history.length > 0) {
+                    for(var i=0; i<history.length; i++){
+                        var h = history[i];
+                        var icon = h.method === 'wa' ? '💬' : (h.method === 'GPS_FIELD' || h.method === 'field' ? '<span style="color:var(--warning);">📍</span>' : '<span style="color:var(--info);">📞</span>');
+                        var notesText = h.notes || "-";
+                        var notesWithBtn = notesText.replace(/(https?:\/\/[^\s]+)/g, '<br><a href="$1" target="_blank" style="display:inline-block; margin-top:8px; padding:6px 12px; background:#16a34a; color:white; border-radius:6px; text-decoration:none; font-weight:bold; font-size:0.9rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1);"><i class="fas fa-map-marker-alt"></i> عرض الموقع على الخريطة</a>');
+                        html += '<div class="hist-item"><div style="display:flex; justify-content:space-between; font-size:0.85rem; color:var(--accent);"><span>' + h.date + ' ' + icon + '</span><strong>' + h.status + '</strong></div><div style="font-size:1rem; margin-top:4px; color:var(--text-main); white-space: pre-wrap;">' + notesWithBtn + '</div></div>';
+                    }
+                } else { html = '<p>لا يوجد سجل.</p>'; }
+                document.getElementById('historyList').innerHTML = html;
+            }).catch(function(){ document.getElementById('historyList').innerHTML = '<p>تعذر تحميل السجل.</p>'; });
+    }
+
+    function saveAction() {
+        var currentCustId = document.getElementById('custSel').value;
+        var statusVal = document.getElementById('statusSel').value;
+        
+        if(!currentCustId || statusVal === "لم يتم التواصل") return alert("حدد النتيجة وتواصل مع العميل أولاً");
+        
+        // حساب نقاط المجهود وتجميع بيانات الاستدلال
+        var stPoints = 0;
+        var stText = "";
+        
+        var nPhone = document.getElementById('stNewPhone') ? document.getElementById('stNewPhone').value.trim() : "";
+        if(nPhone) { stPoints += 5; stText += "\n📞 رقم جديد: " + nPhone; }
+        
+        var rPhone = document.getElementById('stRefPhone') ? document.getElementById('stRefPhone').value.trim() : "";
+        var rName = document.getElementById('stRefName') ? document.getElementById('stRefName').value.trim() : "";
+        var rRel = document.getElementById('stRefRel') ? document.getElementById('stRefRel').value : "";
+        if(rPhone) { stPoints += 10; stText += "\n👨‍👩‍👦 استدلال: " + rName + " (" + rRel + ") - " + rPhone; }
+        
+        var addr = document.getElementById('stAddress') ? document.getElementById('stAddress').value.trim() : "";
+        if(addr) { stPoints += 20; stText += "\n🏠 عنوان جديد (" + document.getElementById('stAddrType').value + "): " + addr; }
+        
+        var comp = document.getElementById('stCompany') ? document.getElementById('stCompany').value.trim() : "";
+        var job = document.getElementById('stJob') ? document.getElementById('stJob').value.trim() : "";
+        if(comp || job) { stPoints += 10; stText += "\n💼 جهة العمل: " + comp + " | وظيفة: " + job; }
+        
+        var gps = document.getElementById('gpsLinkValue') ? document.getElementById('gpsLinkValue').value : "";
+        if(gps) { stPoints += 20; stText += "\n📍 موقع الزيارة (GPS): " + gps; }
+        
+        if(statusVal === "تحويل قانوني") { stPoints += 5; }
+
+        var finalNotes = document.getElementById('colNotes').value.trim();
+        if(stPoints > 0) {
+            finalNotes = "[نقاط المجهود: +" + stPoints + " نقطة] (معلقة لحين السداد)" + stText + "\n--- ملاحظات:\n" + finalNotes;
+        }
+
+        var info = {
+            custId: currentCustId,
+            custName: document.getElementById('cName').innerText.split('\n')[0],
+            staffName: document.getElementById('empSel').value || "غير معروف",
+            status: statusVal,
+            nextDate: document.getElementById('nextDate').value,
+            expAmount: document.getElementById('expAmount').value,
+            notes: finalNotes,
+            method: currentMethod
+        };
+        
+        toggleLoader(true);
+        fetch('https://script.google.com/macros/s/AKfycbxbnn3BUsDA9nY-aEmCi4QvyMdNlE63mm1sXmuO3jsYZ2g18rqkgJzM_C404V7GrBsG/exec', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({action: 'saveCollectionAction', data: info})
+        }).then(function() {
+            toggleLoader(false); 
+            if(stPoints > 0) {
+                alert("✅ تم الحفظ بنجاح. لقد ربحت: +" + stPoints + " نقطة مجهود!"); 
+            } else {
+                alert("✅ تم الحفظ بنجاح"); 
+            }
+            for(var i=0; i<masterDatabase.length; i++){
+                if(masterDatabase[i].id === currentCustId) {
+                    masterDatabase[i].lastStatus = info.status;
+                    masterDatabase[i].method = info.method;
+                    masterDatabase[i].hasAction = true;
+                    masterDatabase[i].actionToday = true; 
+                    if(info.nextDate) {
+                        var d = new Date(info.nextDate); d.setHours(0,0,0,0);
+                        masterDatabase[i].nextActionDate = d.getTime();
+                    }
+                    if(info.status === "تم التحصيل" && parseFloat(info.expAmount) > 0) {
+                        masterDatabase[i].amount = Math.max(0, masterDatabase[i].amount - parseFloat(info.expAmount));
+                    }
+                    break;
+                }
+            }
+            if(document.getElementById('officeSel').value === "") {
+                 executeGlobalSearch(); 
+            } else {
+                 var currStage = currentStage;
+                 fetchOfficeData(); 
+                 var btn = document.querySelector('.stage-item[onclick*="' + currStage + '"]');
+                 if(btn) setTrackStage(currStage, btn);
+            }
+            setTimeout(function() {
+                document.getElementById('custSel').value = currentCustId;
+                showCust();
+            }, 50);
+        }).catch(function(err){ toggleLoader(false); alert("خطأ في الحفظ: " + err); });
+    }
+
+    function filterByCollected() {
+        var filtered = [];
+        for(var i=0; i<database.length; i++){
+            if(database[i].stage === currentStage && (database[i].amount < database[i].oldAmount || database[i].lastStatus === "تم التحصيل")) filtered.push(database[i]);
+        }
+        updateCustList(filtered, 'العملاء المحصلين (' + STAGE_LABELS[currentStage] + ')');
+    }
+
+    function filterBySchedule(type) {
+    clearPromises();
+        var today = new Date(); today.setHours(0,0,0,0);
+        var list = [];
+        var label = '';
+        
+        var baseList = database;
+        var resValue = document.getElementById('resSel').value;
+        var empName = document.getElementById('empSel').value;
+        
+        if (resValue === "ALL_STAFF_RES") {
+            var staffEntry = null;
+            for(var i=0; i<staffData.length; i++){
+                if(staffData[i].empName === empName && (!staffData[i].stage || staffData[i].stage === currentStage || staffData[i].stage === "")) {
+                    staffEntry = staffData[i]; break;
+                }
+            }
+            var resList = staffEntry && staffEntry.researchers ? staffEntry.researchers.split(/[,،\n]/).map(function(r){return r.trim();}) : [];
+            var temp = [];
+            for(var i=0; i<baseList.length; i++){
+                if(resList.indexOf(baseList[i].responsible) !== -1) temp.push(baseList[i]);
+            }
+            baseList = temp;
+        } else if (resValue && resValue !== "ALL_OFFICE_RES" && resValue !== "ALL_STAFF_RES") {
+            var temp = [];
+            for(var i=0; i<baseList.length; i++){
+                if(baseList[i].responsible === resValue) temp.push(baseList[i]);
+            }
+            baseList = temp;
+        }
+
+        if(type === 'today') {
+            for(var i=0; i<baseList.length; i++){
+                if(baseList[i].nextActionDate === today.getTime() && baseList[i].lastStatus !== "تحويل قانوني") list.push(baseList[i]);
+            }
+            label = 'متابعات اليوم';
+        } else if(type === 'tomorrow') {
+            var tmw = new Date(); tmw.setDate(today.getDate() + 1); tmw.setHours(0,0,0,0);
+            for(var i=0; i<baseList.length; i++){
+                if(baseList[i].nextActionDate === tmw.getTime() && baseList[i].lastStatus !== "تحويل قانوني") list.push(baseList[i]);
+            }
+            label = 'سداد باكر (تحصيل)';
+        }
+        updateCustList(list, label);
+    }
+
+    function filterByRisk(type) {
+    clearPromises();
+        var filtered = [];
+        for(var i=0; i<database.length; i++){
+            var x = database[i];
+            if(type === '90' && x.stage === '60to90' && x.delay >= 75) filtered.push(x);
+            if(type === '180' && x.stage === '90to180' && x.delay >= 165) filtered.push(x);
+        }
+        updateCustList(filtered, type === '90' ? 'دخول 90' : 'دخول 180');
+    }
+
+    function setTrackStage(stage, btn) {
+    clearPromises();
+        var btns = document.querySelectorAll('.track-stage');
+        for(var i=0; i<btns.length; i++) btns[i].classList.remove('active');
+        btn.classList.add('active');
+        currentStage = stage;
+        
+        cureFilterActive = false;
+        document.getElementById('cureFilterBtn').style.background = 'rgba(239, 68, 68, 0.02)';
+        
+        dynamicRiskFilter = 'none';
+        var btn90 = document.getElementById('dynamicRisk90Btn');
+        var btn180 = document.getElementById('dynamicRisk180Btn');
+        if(btn90) btn90.style.background = 'rgba(250, 204, 21, 0.02)';
+        if(btn180) btn180.style.background = 'rgba(239, 68, 68, 0.02)';
+        
+        document.getElementById('smartSearchInput').value = "";
+        
+        // التبديل بين زر الواجب اليومي والاسترداد بناءً على المرحلة
+        var quotaBtn = document.getElementById('quotaBtnContainer');
+        var repoBtn = document.getElementById('repoBtnContainer');
+        if(stage === 'Over180') {
+            if(quotaBtn) quotaBtn.classList.add('hidden');
+            if(repoBtn) repoBtn.classList.remove('hidden');
+        } else {
+            if(quotaBtn) quotaBtn.classList.remove('hidden');
+            if(repoBtn) repoBtn.classList.add('hidden');
+        }
+        
+        updateStageCollectedUI(); 
+        loadStaffForStage(); 
+        loadResForEmp();
+    }
+
+    // الواجب اليومي تم تعديله لاستثناء حالات التحويل القانوني و مرحلة فوق 180
+    function loadDailyQuota() {
+        clearPromises();
+        var btns = document.querySelectorAll('.track-stage');
+        for(var i=0; i<btns.length; i++) btns[i].classList.remove('active');
+
+        var resValue = document.getElementById('resSel').value;
+        var empName = document.getElementById('empSel').value;
+        if (!empName) return alert("يرجى اختيار المسؤول أو الباحث أولاً لتوليد الواجب اليومي.");
+
+        var targetResList = [];
+        if (resValue === "ALL_STAFF_RES" || !resValue) {
+            for(var i=0; i<staffData.length; i++){
+                if(staffData[i].empName === empName && staffData[i].researchers){
+                    var parts = staffData[i].researchers.split(/[,،\n]/);
+                    for(var j=0; j<parts.length; j++) {
+                        var trimmed = parts[j].trim();
+                        if(trimmed) targetResList.push(trimmed);
+                    }
+                }
+            }
+        } else { targetResList = [resValue]; }
+
+        var resLookup = {};
+        for(var k=0; k<targetResList.length; k++) { resLookup[targetResList[k]] = true; }
+
+        var today = new Date(); today.setHours(0,0,0,0); var todayTime = today.getTime();
+        var todayAppointments = [];
+        var highPriority = [];
+        var over180Actionable = []; // لن يتم استخدامه في الواجب اليومي بعد الآن
+        var totalActiveCount = 0;
+
+        for(var i=0; i<database.length; i++){
+            var c = database[i];
+            if (!resLookup[c.responsible]) continue; 
+            if (c.amount <= 0 || c.lastStatus === "تم التحصيل" || c.lastStatus === "تحويل قانوني" || c.stage === 'Over180') continue; 
+
+            totalActiveCount++; 
+
+            if (c.nextActionDate === todayTime) { 
+                todayAppointments.push(c); 
+                continue; 
+            }
+
+            var isEnter90 = (c.stage === '60to90' && c.delay >= 75);
+            var isEnter180 = (c.stage === '90to180' && c.delay >= 165);
+            var isUnder30 = (c.stage === 'Under30');
+
+            if (isEnter90 || isEnter180 || isUnder30) { 
+                highPriority.push(c); 
+                continue;
+            }
+        }
+
+        highPriority.sort(function(a, b) { return b.amount - a.amount; });
+
+        var dailyTarget = Math.ceil(totalActiveCount / 5);
+        if (dailyTarget < 5) dailyTarget = 5; 
+
+        var finalQuota = [];
+        
+        for(var i=0; i<todayAppointments.length; i++) { finalQuota.push(todayAppointments[i]); }
+
+        for(var i=0; i<highPriority.length; i++) {
+            if (finalQuota.length >= dailyTarget) break;
+            finalQuota.push(highPriority[i]);
+        }
+
+        updateDynamicStats(finalQuota);
+        updateCustList(finalQuota, finalQuota.length + ' مهمة من أصل ' + totalActiveCount + ' نشط');
+        document.getElementById('smartSearchInput').value = "";
+    }
+
+    // دالة الاسترداد الجديدة التي تسحب 15 عميلاً فقط من فوق 180 للمجهود
+    function loadRepossession() {
+        clearPromises();
+        var resValue = document.getElementById('resSel').value;
+        var empName = document.getElementById('empSel').value;
+        if (!empName) return alert("يرجى اختيار المسؤول أو الباحث أولاً.");
+
+        var targetResList = [];
+        if (resValue === "ALL_STAFF_RES" || !resValue) {
+            for(var i=0; i<staffData.length; i++){
+                if(staffData[i].empName === empName && staffData[i].researchers){
+                    var parts = staffData[i].researchers.split(/[,،\n]/);
+                    for(var j=0; j<parts.length; j++) {
+                        var trimmed = parts[j].trim();
+                        if(trimmed) targetResList.push(trimmed);
+                    }
+                }
+            }
+        } else { targetResList = [resValue]; }
+
+        var resLookup = {};
+        for(var k=0; k<targetResList.length; k++) { resLookup[targetResList[k]] = true; }
+
+        var repoList = [];
+        for(var i=0; i<database.length; i++){
+            var c = database[i];
+            if (!resLookup[c.responsible] || c.amount <= 0 || c.lastStatus === "تم التحصيل" || c.lastStatus === "تحويل قانوني" || c.stage !== 'Over180') continue; 
+            repoList.push(c);
+        }
+
+        // ترتيب الأعلى مبالغ ليكونوا أولويات الاسترداد
+        repoList.sort(function(a, b) { return b.amount - a.amount; });
+        
+        // سحب 15 عميل فقط
+        var finalRepo = repoList.slice(0, 15); 
+
+        updateDynamicStats(finalRepo);
+        updateCustList(finalRepo, 'مهام الاسترداد والمجهود (' + finalRepo.length + ' عميل)');
+        document.getElementById('smartSearchInput').value = "";
+    }
+
+    // ========== لوحة المراقبة ==========
+    var dashUnlocked = false;
+
+    function openDashboard() {
+        document.getElementById('trackingPage').style.display = 'none';
+        document.getElementById('dashboardPage').style.display = 'block';
+        document.getElementById('dashPinInput').value = '';
+        document.getElementById('dashPinError').style.display = 'none';
+        if (dashUnlocked) {
+            document.getElementById('dashPinScreen').style.display = 'none';
+            document.getElementById('dashContent').style.display = 'block';
+            loadDashboardData();
+        } else {
+            document.getElementById('dashPinScreen').style.display = 'flex';
+            document.getElementById('dashContent').style.display = 'none';
+        }
+    }
+
+    function closeDashboard() {
+        document.getElementById('dashboardPage').style.display = 'none';
+        document.getElementById('trackingPage').style.display = 'block';
+    }
+
+    function checkDashPin() {
+        var pin = document.getElementById('dashPinInput').value.trim();
+        if (pin === '2010') {
+            dashUnlocked = true;
+            document.getElementById('dashPinError').style.display = 'none';
+            document.getElementById('dashPinScreen').style.display = 'none';
+            document.getElementById('dashContent').style.display = 'block';
+            loadDashboardData();
+        } else {
+            document.getElementById('dashPinError').style.display = 'block';
+        }
+    }
+
+    function loadDashboardData() {
+        if (!masterDatabase || masterDatabase.length === 0) {
+            document.getElementById('dashLastUpdate').innerText = 'لم يتم تحميل البيانات بعد — افتح السيستم أولاً';
+            return;
+        }
+
+        var clients = masterDatabase;
+        var now = new Date();
+        document.getElementById('dashLastUpdate').innerText = 'آخر تحديث: ' + now.toLocaleTimeString('ar-EG');
+
+        // ---- إجماليات ----
+        var totalClients = clients.length;
+        var totalDebt = 0, totalOld = 0, totalCollected = 0, activeCount = 0, legalCount = 0;
+        var stageCounts = { Under30:0, '30to60':0, '60to90':0, '90to180':0, Over180:0, Paid:0 };
+        var stageDebt   = { Under30:0, '30to60':0, '60to90':0, '90to180':0, Over180:0 };
+        var enter90Count=0, enter90Amt=0, enter180Count=0, enter180Amt=0;
+        var rollBackCount=0;
+
+        // أداء المكاتب
+        var officeMap = {};
+
+        for (var i=0; i<clients.length; i++) {
+            var c = clients[i];
+            totalDebt += c.amount;
+            totalOld  += c.oldAmount;
+            if (c.amount < c.oldAmount) totalCollected += (c.oldAmount - c.amount);
+            if (c.amount > 0) activeCount++;
+            if (c.lastStatus === 'تحويل قانوني') legalCount++;
+            if (c.isRollBack) rollBackCount++;
+
+            var st = c.stage || 'غير محدد';
+            if (stageCounts[st] !== undefined) { stageCounts[st]++; stageDebt[st] = (stageDebt[st]||0) + c.amount; }
+            if (c.stage === '60to90' && c.delay >= 75)   { enter90Count++;  enter90Amt  += c.amount; }
+            if (c.stage === '90to180' && c.delay >= 165) { enter180Count++; enter180Amt += c.amount; }
+
+            var off = c.officeName || 'غير محدد';
+            if (!officeMap[off]) officeMap[off] = { name:off, count:0, debt:0, oldDebt:0, collected:0, actions:0 };
+            officeMap[off].count++;
+            officeMap[off].debt    += c.amount;
+            officeMap[off].oldDebt += c.oldAmount;
+            if (c.amount < c.oldAmount) officeMap[off].collected += (c.oldAmount - c.amount);
+            if (c.actionToday) officeMap[off].actions++;
+        }
+
+        // ---- KPIs ----
+        var recoveryRate = totalOld > 0 ? ((totalCollected / totalOld) * 100).toFixed(1) : 0;
+        var cei = (totalOld + totalDebt) > 0 ? ((totalCollected / (totalOld)) * 100).toFixed(1) : 0;
+
+        document.getElementById('kpi-total-clients').innerText  = totalClients.toLocaleString();
+        document.getElementById('kpi-active-clients').innerText = 'نشط: ' + activeCount.toLocaleString();
+        document.getElementById('kpi-total-debt').innerText     = totalDebt.toLocaleString();
+        document.getElementById('kpi-collected').innerText      = totalCollected.toLocaleString();
+        document.getElementById('kpi-collection-rate').innerText = 'نسبة: ' + recoveryRate + '%';
+        document.getElementById('kpi-remaining').innerText      = totalDebt.toLocaleString();
+        document.getElementById('kpi-cei').innerText            = cei + '%';
+        document.getElementById('kpi-recovery').innerText       = recoveryRate + '%';
+
+        // لون CEI
+        var ceiEl = document.getElementById('kpi-cei');
+        ceiEl.style.color = cei >= 70 ? '#16a34a' : cei >= 40 ? 'var(--warning)' : 'var(--danger)';
+
+        // ---- نشاط اليوم من masterDatabase ----
+        var todayTotal=0, todayField=0, todayWa=0;
+        for (var i=0; i<clients.length; i++) {
+            if (clients[i].actionToday) todayTotal++;
+            if (clients[i].method === 'GPS_FIELD' || clients[i].method === 'field') todayField++;
+            if (clients[i].method === 'wa') todayWa++;
+        }
+        document.getElementById('kpi-today-total').innerText = todayTotal.toLocaleString();
+        document.getElementById('kpi-today-field').innerText = todayField.toLocaleString();
+        document.getElementById('kpi-today-wa').innerText    = todayWa.toLocaleString();
+
+        // ---- PTP من FollowUp_Logs ----
+        fetch('https://script.google.com/macros/s/AKfycbxbnn3BUsDA9nY-aEmCi4QvyMdNlE63mm1sXmuO3jsYZ2g18rqkgJzM_C404V7GrBsG/exec?action=getAllLogs')
+            .then(function(r){ return r.json(); })
+            .then(function(logs) {
+                var ptpCount=0, keptCount=0, fieldCount=0, legalCnt=0, totalLogs=logs.length;
+                for (var i=0; i<logs.length; i++) {
+                    var s = logs[i].status;
+                    var m = logs[i].method || '';
+                    if (s === 'وعد بالسداد')   ptpCount++;
+                    if (s === 'تم التحصيل')     keptCount++;
+                    if (s === 'نزول ميداني' || m === 'GPS_FIELD' || m === 'field') fieldCount++;
+                    if (s === 'تحويل قانوني')   legalCnt++;
+                }
+                var ptpRate   = totalLogs > 0 ? ((ptpCount   / totalLogs) * 100).toFixed(1) : 0;
+                var keptRate  = ptpCount  > 0 ? ((keptCount  / ptpCount)  * 100).toFixed(1) : 0;
+                var fieldRate = totalLogs > 0 ? ((fieldCount / totalLogs) * 100).toFixed(1) : 0;
+                var legalRate = totalClients > 0 ? ((legalCnt / totalClients) * 100).toFixed(1) : 0;
+                document.getElementById('kpi-ptp-rate').innerText       = ptpRate + '%';
+                document.getElementById('kpi-ptp-counts').innerText     = 'وعود: ' + ptpCount.toLocaleString() + ' من ' + totalLogs.toLocaleString();
+                document.getElementById('kpi-ptp-kept').innerText       = keptRate + '%';
+                document.getElementById('kpi-ptp-kept-counts').innerText = 'منفذ: ' + keptCount.toLocaleString();
+                document.getElementById('kpi-field-rate').innerText     = fieldRate + '%';
+                document.getElementById('kpi-field-count').innerText    = 'ميداني: ' + fieldCount.toLocaleString();
+                document.getElementById('kpi-legal-rate').innerText     = legalRate + '%';
+                document.getElementById('kpi-legal-count').innerText    = 'محول: ' + legalCnt.toLocaleString();
+            }).catch(function(){});
+
+        // ---- مؤشرات الخطر ----
+        document.getElementById('risk-dash-90-count').innerText  = enter90Count.toLocaleString();
+        document.getElementById('risk-dash-90-amt').innerText    = enter90Amt.toLocaleString() + ' ج';
+        document.getElementById('risk-dash-180-count').innerText = enter180Count.toLocaleString();
+        document.getElementById('risk-dash-180-amt').innerText   = enter180Amt.toLocaleString() + ' ج';
+
+        // ---- Roll Rate ----
+        var rollHtml = '';
+        var stageLabels = { Under30:'تحت 30', '30to60':'30-60', '60to90':'60-90', '90to180':'90-180', Over180:'فوق 180' };
+        var stageColors = { Under30:'var(--info)', '30to60':'#0ea5e9', '60to90':'var(--warning)', '90to180':'#f97316', Over180:'var(--danger)' };
+        var stageOrder  = ['Under30','30to60','60to90','90to180','Over180'];
+        for (var s=0; s<stageOrder.length; s++) {
+            var stg = stageOrder[s];
+            var cnt = stageCounts[stg] || 0;
+            var pct = totalClients > 0 ? ((cnt/totalClients)*100).toFixed(1) : 0;
+            rollHtml += '<div style="display:flex; align-items:center; gap:8px;">' +
+                '<div style="width:65px; font-size:0.75rem; color:var(--text-dim); text-align:right; flex-shrink:0;">' + stageLabels[stg] + '</div>' +
+                '<div style="flex:1; background:var(--bg-dark); border-radius:6px; height:18px; overflow:hidden;">' +
+                '<div style="width:' + pct + '%; height:100%; background:' + stageColors[stg] + '; border-radius:6px; transition:width 0.8s;"></div>' +
+                '</div>' +
+                '<div style="width:80px; font-size:0.75rem; color:var(--text-main); flex-shrink:0;">' + cnt.toLocaleString() + ' (' + pct + '%)</div>' +
+                '<div style="width:80px; font-size:0.7rem; color:var(--text-dim); flex-shrink:0;">' + (stageDebt[stg]||0).toLocaleString() + ' ج</div>' +
+                '</div>';
+        }
+        document.getElementById('stagesBreakdown').innerHTML = rollHtml;
+
+        // Roll Rate cards
+        var rollRateHtml = '';
+        for (var s=1; s<stageOrder.length; s++) {
+            var from = stageOrder[s-1];
+            var to   = stageOrder[s];
+            var fromCnt = stageCounts[from] + stageCounts[to];
+            var rate = fromCnt > 0 ? ((stageCounts[to]/fromCnt)*100).toFixed(1) : 0;
+            var col  = rate > 30 ? 'var(--danger)' : rate > 15 ? 'var(--warning)' : '#16a34a';
+            rollRateHtml += '<div style="display:flex; align-items:center; justify-content:space-between; background:var(--bg-dark); border-radius:8px; padding:8px 12px;">' +
+                '<div style="font-size:0.8rem; color:var(--text-dim);">' + stageLabels[from] + ' → ' + stageLabels[to] + '</div>' +
+                '<div style="font-size:1rem; font-weight:bold; color:' + col + ';">' + rate + '%</div>' +
+                '</div>';
+        }
+        document.getElementById('rollRateRow').innerHTML = rollRateHtml;
+
+        // ---- جدول المكاتب ----
+        var offices = Object.values(officeMap).sort(function(a,b){ return b.debt - a.debt; });
+        var tableHtml = '';
+        for (var o=0; o<offices.length; o++) {
+            var of = offices[o];
+            var rate = of.oldDebt > 0 ? ((of.collected/of.oldDebt)*100).toFixed(1) : 0;
+            var rateColor = rate >= 20 ? '#16a34a' : rate >= 10 ? 'var(--warning)' : 'var(--danger)';
+            tableHtml += '<tr style="border-bottom:1px solid var(--border);">' +
+                '<td style="padding:7px 6px; font-size:0.78rem; font-weight:bold; color:var(--text-main);">' + of.name + '</td>' +
+                '<td style="padding:7px 6px; text-align:center; color:var(--info);">' + of.count.toLocaleString() + '</td>' +
+                '<td style="padding:7px 6px; text-align:center; color:var(--accent);">' + of.debt.toLocaleString() + '</td>' +
+                '<td style="padding:7px 6px; text-align:center; color:#16a34a;">' + of.collected.toLocaleString() + '</td>' +
+                '<td style="padding:7px 6px; text-align:center; font-weight:bold; color:' + rateColor + ';">' + rate + '%</td>' +
+                '<td style="padding:7px 6px; text-align:center; color:var(--info);">' + of.actions.toLocaleString() + '</td>' +
+                '</tr>';
+        }
+        document.getElementById('officeTableBody').innerHTML = tableHtml;
+    }
+
+</script>
+    <!-- ===== لوحة المراقبة ===== -->
+    <div id="dashboardPage" style="display:none;">
+
+        <!-- شاشة الرقم السري -->
+        <div id="dashPinScreen" style="min-height:80vh; display:flex; flex-direction:column; align-items:center; justify-content:center;">
+            <div style="background:var(--card-bg); border:2px solid var(--info); border-radius:16px; padding:32px 24px; text-align:center; max-width:300px; width:100%;">
+                <i class="fas fa-chart-line" style="font-size:2.5rem; color:var(--info); margin-bottom:12px;"></i>
+                <div style="font-size:1.2rem; font-weight:bold; color:var(--text-main); margin-bottom:4px;">لوحة مراقبة الأداء</div>
+                <div style="font-size:0.85rem; color:var(--text-dim); margin-bottom:20px;">أدخل الرقم السري للدخول</div>
+                <input type="password" id="dashPinInput" placeholder="••••" style="text-align:center; font-size:1.6rem; letter-spacing:10px; border:2px solid var(--info); margin-bottom:12px;" onkeypress="if(event.key==='Enter') checkDashPin()">
+                <div id="dashPinError" style="color:var(--danger); font-size:0.85rem; margin-bottom:8px; display:none;"><i class="fas fa-times-circle"></i> رقم سري خاطئ</div>
+                <button onclick="checkDashPin()" style="width:100%; background:var(--info); color:white; border:none; padding:12px; border-radius:8px; font-size:1rem; font-weight:bold; cursor:pointer; margin-bottom:8px;">
+                    <i class="fas fa-sign-in-alt"></i> دخول
+                </button>
+                <button onclick="closeDashboard()" style="width:100%; background:transparent; color:var(--text-dim); border:1px solid var(--border); padding:8px; border-radius:8px; font-size:0.9rem; cursor:pointer;">
+                    <i class="fas fa-arrow-right"></i> رجوع
+                </button>
+            </div>
+        </div>
+
+        <!-- محتوى اللوحة -->
+        <div id="dashContent" style="display:none;">
+
+            <!-- هيدر -->
+            <div style="display:flex; justify-content:space-between; align-items:center; background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:10px 14px; margin-bottom:12px;">
+                <div>
+                    <div style="font-size:1rem; font-weight:bold; color:var(--info);"><i class="fas fa-chart-line"></i> لوحة مراقبة أداء قطاع التحصيل</div>
+                    <div id="dashLastUpdate" style="font-size:0.72rem; color:var(--text-dim);">جاري التحميل...</div>
+                </div>
+                <div style="display:flex; gap:6px;">
+                    <button onclick="loadDashboardData()" style="background:rgba(0,86,179,0.1); border:1px solid var(--info); color:var(--info); padding:5px 10px; border-radius:6px; cursor:pointer; font-size:0.82rem; font-weight:bold;">
+                        <i class="fas fa-sync"></i> تحديث
+                    </button>
+                    <button onclick="closeDashboard()" style="background:rgba(239,68,68,0.1); border:1px solid var(--danger); color:var(--danger); padding:5px 10px; border-radius:6px; cursor:pointer; font-size:0.82rem; font-weight:bold;">
+                        <i class="fas fa-times"></i> خروج
+                    </button>
+                </div>
+            </div>
+
+            <!-- KPI الرئيسية -->
+            <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px;">
+                <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:12px; border-right:4px solid var(--info); text-align:center;">
+                    <div style="font-size:0.75rem; color:var(--text-dim); margin-bottom:4px;"><i class="fas fa-users"></i> إجمالي العملاء</div>
+                    <div id="kpi-total-clients" style="font-size:1.7rem; font-weight:bold; color:var(--info);">-</div>
+                    <div id="kpi-active-clients" style="font-size:0.72rem; color:var(--text-dim);">نشط: -</div>
+                </div>
+                <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:12px; border-right:4px solid var(--accent); text-align:center;">
+                    <div style="font-size:0.75rem; color:var(--text-dim); margin-bottom:4px;"><i class="fas fa-coins"></i> إجمالي المديونية</div>
+                    <div id="kpi-total-debt" style="font-size:1.2rem; font-weight:bold; color:var(--accent);">-</div>
+                    <div style="font-size:0.7rem; color:var(--text-dim);">جنيه</div>
+                </div>
+                <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:12px; border-right:4px solid #16a34a; text-align:center;">
+                    <div style="font-size:0.75rem; color:var(--text-dim); margin-bottom:4px;"><i class="fas fa-check-circle"></i> المحصل</div>
+                    <div id="kpi-collected" style="font-size:1.2rem; font-weight:bold; color:#16a34a;">-</div>
+                    <div id="kpi-collection-rate" style="font-size:0.72rem; color:#16a34a; font-weight:bold;">نسبة: -%</div>
+                </div>
+                <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:12px; border-right:4px solid var(--danger); text-align:center;">
+                    <div style="font-size:0.75rem; color:var(--text-dim); margin-bottom:4px;"><i class="fas fa-hourglass-half"></i> المتبقي</div>
+                    <div id="kpi-remaining" style="font-size:1.2rem; font-weight:bold; color:var(--danger);">-</div>
+                    <div style="font-size:0.7rem; color:var(--text-dim);">جنيه</div>
+                </div>
+            </div>
+
+            <!-- CEI و Recovery Rate -->
+            <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px;">
+                <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:12px; text-align:center;">
+                    <div style="font-size:0.72rem; color:var(--text-dim); margin-bottom:4px;"><i class="fas fa-tachometer-alt"></i> CEI — مؤشر فاعلية التحصيل</div>
+                    <div id="kpi-cei" style="font-size:1.8rem; font-weight:bold; color:var(--info);">-%</div>
+                    <div style="font-size:0.68rem; color:var(--text-dim);">محصل ÷ (أصل + جديد)</div>
+                </div>
+                <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:12px; text-align:center;">
+                    <div style="font-size:0.72rem; color:var(--text-dim); margin-bottom:4px;"><i class="fas fa-percentage"></i> Recovery Rate</div>
+                    <div id="kpi-recovery" style="font-size:1.8rem; font-weight:bold; color:#16a34a;">-%</div>
+                    <div style="font-size:0.68rem; color:var(--text-dim);">محصل ÷ إجمالي مديونية</div>
+                </div>
+            </div>
+
+            <!-- نشاط اليوم -->
+            <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px;">
+                <div style="font-size:0.88rem; font-weight:bold; color:var(--text-main); margin-bottom:10px; border-bottom:1px solid var(--border); padding-bottom:6px;">
+                    <i class="fas fa-calendar-day" style="color:var(--accent);"></i> نشاط اليوم
+                </div>
+                <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
+                    <div style="text-align:center; background:rgba(0,86,179,0.05); border-radius:8px; padding:10px 4px;">
+                        <div style="font-size:0.7rem; color:var(--text-dim);">كل الإجراءات</div>
+                        <div id="kpi-today-total" style="font-size:1.5rem; font-weight:bold; color:var(--info);">-</div>
+                    </div>
+                    <div style="text-align:center; background:rgba(22,163,74,0.05); border-radius:8px; padding:10px 4px;">
+                        <div style="font-size:0.7rem; color:var(--text-dim);">نزول ميداني</div>
+                        <div id="kpi-today-field" style="font-size:1.5rem; font-weight:bold; color:#16a34a;">-</div>
+                    </div>
+                    <div style="text-align:center; background:rgba(37,211,102,0.05); border-radius:8px; padding:10px 4px;">
+                        <div style="font-size:0.7rem; color:var(--text-dim);">واتساب</div>
+                        <div id="kpi-today-wa" style="font-size:1.5rem; font-weight:bold; color:#25d366;">-</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PTP Rate و PTP Kept Rate -->
+            <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px;">
+                <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:12px; text-align:center;">
+                    <div style="font-size:0.72rem; color:var(--text-dim); margin-bottom:4px;"><i class="fas fa-handshake"></i> PTP Rate — معدل وعود السداد</div>
+                    <div id="kpi-ptp-rate" style="font-size:1.8rem; font-weight:bold; color:var(--warning);">-%</div>
+                    <div id="kpi-ptp-counts" style="font-size:0.68rem; color:var(--text-dim);">وعود: -</div>
+                </div>
+                <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:12px; text-align:center;">
+                    <div style="font-size:0.72rem; color:var(--text-dim); margin-bottom:4px;"><i class="fas fa-check-double"></i> PTP Kept Rate — وعود منفذة</div>
+                    <div id="kpi-ptp-kept" style="font-size:1.8rem; font-weight:bold; color:#16a34a;">-%</div>
+                    <div id="kpi-ptp-kept-counts" style="font-size:0.68rem; color:var(--text-dim);">منفذ: -</div>
+                </div>
+            </div>
+
+            <!-- Field Visit Rate و Legal Transfer Rate -->
+            <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px;">
+                <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:12px; text-align:center;">
+                    <div style="font-size:0.72rem; color:var(--text-dim); margin-bottom:4px;"><i class="fas fa-walking"></i> Field Visit Rate — معدل النزول</div>
+                    <div id="kpi-field-rate" style="font-size:1.8rem; font-weight:bold; color:var(--warning);">-%</div>
+                    <div id="kpi-field-count" style="font-size:0.68rem; color:var(--text-dim);">ميداني: -</div>
+                </div>
+                <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:12px; text-align:center;">
+                    <div style="font-size:0.72rem; color:var(--text-dim); margin-bottom:4px;"><i class="fas fa-gavel"></i> Legal Transfer Rate</div>
+                    <div id="kpi-legal-rate" style="font-size:1.8rem; font-weight:bold; color:var(--danger);">-%</div>
+                    <div id="kpi-legal-count" style="font-size:0.68rem; color:var(--text-dim);">محول: -</div>
+                </div>
+            </div>
+
+            <!-- Roll Rate -->
+            <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px;">
+                <div style="font-size:0.88rem; font-weight:bold; color:var(--text-main); margin-bottom:10px; border-bottom:1px solid var(--border); padding-bottom:6px;">
+                    <i class="fas fa-arrow-trend-up" style="color:var(--danger);"></i> Roll Rate — معدل تدهور المراحل
+                    <span style="font-size:0.7rem; color:var(--text-dim); font-weight:normal;"> (عملاء انتقلوا لمرحلة أسوأ)</span>
+                </div>
+                <div id="rollRateRow" style="display:flex; flex-direction:column; gap:6px;"></div>
+            </div>
+
+            <!-- مؤشرات الخطر -->
+            <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:12px;">
+                <div style="background:rgba(250,204,21,0.06); border:2px solid var(--warning); border-radius:10px; padding:12px; text-align:center;">
+                    <div style="font-size:0.82rem; color:var(--warning); font-weight:bold; margin-bottom:6px;"><i class="fas fa-exclamation-triangle"></i> دخول 90 يوم</div>
+                    <div id="risk-dash-90-count" style="font-size:1.8rem; font-weight:bold; color:var(--warning);">-</div>
+                    <div style="font-size:0.72rem; color:var(--text-dim);">عميل</div>
+                    <div id="risk-dash-90-amt" style="font-size:0.82rem; color:var(--warning); margin-top:4px; font-weight:bold;">- ج</div>
+                </div>
+                <div style="background:rgba(239,68,68,0.06); border:2px solid var(--danger); border-radius:10px; padding:12px; text-align:center;">
+                    <div style="font-size:0.82rem; color:var(--danger); font-weight:bold; margin-bottom:6px;"><i class="fas fa-skull-crossbones"></i> دخول 180 يوم</div>
+                    <div id="risk-dash-180-count" style="font-size:1.8rem; font-weight:bold; color:var(--danger);">-</div>
+                    <div style="font-size:0.72rem; color:var(--text-dim);">عميل</div>
+                    <div id="risk-dash-180-amt" style="font-size:0.82rem; color:var(--danger); margin-top:4px; font-weight:bold;">- ج</div>
+                </div>
+            </div>
+
+            <!-- توزيع المراحل -->
+            <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px;">
+                <div style="font-size:0.88rem; font-weight:bold; color:var(--text-main); margin-bottom:10px; border-bottom:1px solid var(--border); padding-bottom:6px;">
+                    <i class="fas fa-layer-group" style="color:var(--info);"></i> توزيع المراحل — القطاع كله
+                </div>
+                <div id="stagesBreakdown" style="display:flex; flex-direction:column; gap:8px;"></div>
+            </div>
+
+            <!-- جدول المكاتب -->
+            <div style="background:var(--card-bg); border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px;">
+                <div style="font-size:0.88rem; font-weight:bold; color:var(--text-main); margin-bottom:10px; border-bottom:1px solid var(--border); padding-bottom:6px;">
+                    <i class="fas fa-building" style="color:var(--accent);"></i> مقارنة أداء المكاتب
+                </div>
+                <div style="overflow-x:auto;">
+                    <table id="officeTable" style="width:100%; border-collapse:collapse; font-size:0.78rem;">
+                        <thead>
+                            <tr style="background:rgba(0,86,179,0.06);">
+                                <th style="padding:8px 6px; text-align:right; border-bottom:2px solid var(--border); color:var(--info); white-space:nowrap;">المكتب</th>
+                                <th style="padding:8px 6px; text-align:center; border-bottom:2px solid var(--border); color:var(--info);">العملاء</th>
+                                <th style="padding:8px 6px; text-align:center; border-bottom:2px solid var(--border); color:var(--accent);">المديونية</th>
+                                <th style="padding:8px 6px; text-align:center; border-bottom:2px solid var(--border); color:#16a34a;">المحصل</th>
+                                <th style="padding:8px 6px; text-align:center; border-bottom:2px solid var(--border); color:#16a34a;">نسبة %</th>
+                                <th style="padding:8px 6px; text-align:center; border-bottom:2px solid var(--border); color:var(--info);">إجراءات</th>
+                            </tr>
+                        </thead>
+                        <tbody id="officeTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div><!-- end dashContent -->
+    </div><!-- end dashboardPage -->
+
+</body>
+</html>
