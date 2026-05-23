@@ -382,7 +382,7 @@
         // مزامنة حالة الأزرار الخاصة بالوضع الليلي عند اكتمال تحميل الواجهة
         updateThemeUI(document.body.classList.contains('dark-theme'));
 
-        var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxbnn3BUsDA9nY-aEmCi4QvyMdNlE63mm1sXmuO3jsYZ2g18rqkgJzM_C404V7GrBsG/exec';
+        var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwmmATvrMy8v55adGnn1Pjsa8AehPU7yFIlFWg4z-I90nBr_Hpx0L-JGRs9ai0F4pdg/exec';
         
         fetch(APPS_SCRIPT_URL + '?action=getEverything')
             .then(function(response) { return response.json(); })
@@ -1080,7 +1080,7 @@
     function loadHistory(custId) {
         document.getElementById('historyBox').classList.remove('hidden');
         document.getElementById('historyList').innerHTML = '<p>تحميل السجل...</p>';
-        fetch('https://script.google.com/macros/s/AKfycbxbnn3BUsDA9nY-aEmCi4QvyMdNlE63mm1sXmuO3jsYZ2g18rqkgJzM_C404V7GrBsG/exec?action=getCustomerHistory&custId=' + encodeURIComponent(custId))
+        fetch('https://script.google.com/macros/s/AKfycbwmmATvrMy8v55adGnn1Pjsa8AehPU7yFIlFWg4z-I90nBr_Hpx0L-JGRs9ai0F4pdg/exec?action=getCustomerHistory&custId=' + encodeURIComponent(custId))
             .then(function(r){ return r.json(); })
             .then(function(history) {
                 var html = '';
@@ -1144,7 +1144,7 @@
         };
         
         toggleLoader(true);
-        fetch('https://script.google.com/macros/s/AKfycbxbnn3BUsDA9nY-aEmCi4QvyMdNlE63mm1sXmuO3jsYZ2g18rqkgJzM_C404V7GrBsG/exec', {
+        fetch('https://script.google.com/macros/s/AKfycbwmmATvrMy8v55adGnn1Pjsa8AehPU7yFIlFWg4z-I90nBr_Hpx0L-JGRs9ai0F4pdg/exec', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({action: 'saveCollectionAction', data: info})
@@ -1508,7 +1508,7 @@
         document.getElementById('kpi-today-wa').innerText    = todayWa.toLocaleString();
 
         // ---- PTP من FollowUp_Logs ----
-        fetch('https://script.google.com/macros/s/AKfycbxbnn3BUsDA9nY-aEmCi4QvyMdNlE63mm1sXmuO3jsYZ2g18rqkgJzM_C404V7GrBsG/exec?action=getAllLogs')
+        fetch('https://script.google.com/macros/s/AKfycbwmmATvrMy8v55adGnn1Pjsa8AehPU7yFIlFWg4z-I90nBr_Hpx0L-JGRs9ai0F4pdg/exec?action=getAllLogs')
             .then(function(r){ return r.json(); })
             .then(function(logs) {
                 var ptpCount=0, keptCount=0, fieldCount=0, legalCnt=0, totalLogs=logs.length;
